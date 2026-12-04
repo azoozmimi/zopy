@@ -16,10 +16,15 @@ workflows:
         script: flutter build ios --release --no-codesign
       - name: Package IPA
         script: |
-          cd build/ios/Release-iphoneos
+          if [ -d "build/ios/Release-iphoneos/Runner.app" ]; then
+            cd build/ios/Release-iphoneos
+          else
+            cd build/ios/iphoneos
+          fi
+          rm -rf Payload usitask-unsigned.ipa
           mkdir -p Payload
-          cp -r Runner.app Payload/
-          zip -r usitask-unsigned.ipa Payload/
+          cp -R Runner.app Payload/
+          zip -ry usitask-unsigned.ipa Payload/
     artifacts:
       - build/ios/Release-iphoneos/usitask-unsigned.ipa
       - build/ios/**/*.app

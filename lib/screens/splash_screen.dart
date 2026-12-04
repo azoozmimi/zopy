@@ -43,7 +43,13 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     await Future.delayed(const Duration(milliseconds: 2000));
     if (!mounted) return;
 
-    final onboardingDone = await StorageService.isOnboardingCompleted();
+    bool onboardingDone = false;
+    try {
+      onboardingDone = await StorageService.isOnboardingCompleted();
+    } catch (_) {
+      onboardingDone = false;
+    }
+    if (!mounted) return;
     final authProvider = context.read<AuthProvider>();
 
     if (!onboardingDone) {

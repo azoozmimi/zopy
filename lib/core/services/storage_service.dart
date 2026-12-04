@@ -13,23 +13,51 @@ class StorageService {
   static const String _keyOnboarding = 'onboarding_done';
   static const String _keyBaseUrl = 'server_base_url';
 
+  static const String _fallbackTokenKey = 'fallback_access_token';
+  static const String _fallbackRefreshTokenKey = 'fallback_refresh_token';
+
   // Tokens
   static Future<void> saveTokens({required String token, required String refreshToken}) async {
-    await _storage.write(key: _keyToken, value: token);
-    await _storage.write(key: _keyRefreshToken, value: refreshToken);
+    try {
+      await _storage.write(key: _keyToken, value: token);
+      await _storage.write(key: _keyRefreshToken, value: refreshToken);
+    } catch (_) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_fallbackTokenKey, token);
+      await prefs.setString(_fallbackRefreshTokenKey, refreshToken);
+    }
   }
 
   static Future<String?> getToken() async {
-    return await _storage.read(key: _keyToken);
+    try {
+      final token = await _storage.read(key: _keyToken);
+      if (token != null && token.isNotEmpty) return token;
+    } catch (_) {
+      // Fallback for sideloaded/unsigned iOS builds without keychain entitlement
+    }
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_fallbackTokenKey);
   }
 
   static Future<String?> getRefreshToken() async {
-    return await _storage.read(key: _keyRefreshToken);
+    try {
+      final refreshToken = await _storage.read(key: _keyRefreshToken);
+      if (refreshToken != null && refreshToken.isNotEmpty) return refreshToken;
+    } catch (_) {
+      // Fallback for sideloaded/unsigned iOS builds without keychain entitlement
+    }
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_fallbackRefreshTokenKey);
   }
 
   static Future<void> clearTokens() async {
-    await _storage.delete(key: _keyToken);
-    await _storage.delete(key: _keyRefreshToken);
+    try {
+      await _storage.delete(key: _keyToken);
+      await _storage.delete(key: _keyRefreshToken);
+    } catch (_) {}
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_fallbackTokenKey);
+    await prefs.remove(_fallbackRefreshTokenKey);
   }
 
   // User

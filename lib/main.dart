@@ -19,7 +19,11 @@ void main() async {
 
   // Initialize Core Services
   ApiService.initialize();
-  await LocalNotificationService.initialize();
+  try {
+    await LocalNotificationService.initialize();
+  } catch (e) {
+    debugPrint('Notification initialization failed: $e');
+  }
 
   runApp(
     MultiProvider(

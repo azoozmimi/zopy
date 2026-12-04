@@ -64,7 +64,7 @@ class _LoginScreenState extends State<LoginScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'للمحاكي: http://10.0.2.2:5000\nللجهاز الحقيقي: ضع عنوان IP لحاسوبك (مثال: http://192.168.1.15:5000)',
+              'لمحاكي أندرويد: http://10.0.2.2:5000\nلمحاكي آيفون: http://localhost:5000\nللجهاز الحقيقي (آيفون أو أندرويد): ضع عنوان IP لحاسوبك (مثال: http://192.168.1.15:5000)',
               style: TextStyle(fontSize: 12, color: Colors.grey),
             ),
             const SizedBox(height: 12),

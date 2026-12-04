@@ -19,18 +19,29 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Run tests
+        run: flutter test
+
       - name: Build iOS unsigned
         run: flutter build ios --release --no-codesign
 
       - name: Create IPA
         run: |
-          cd build/ios/iphoneos
+          if [ -d "build/ios/Release-iphoneos/Runner.app" ]; then
+            cd build/ios/Release-iphoneos
+          else
+            cd build/ios/iphoneos
+          fi
+          rm -rf Payload usitask-unsigned.ipa
           mkdir -p Payload
-          cp -r Runner.app Payload/
-          zip -r usitask-unsigned.ipa Payload
+          cp -R Runner.app Payload/
+          zip -ry usitask-unsigned.ipa Payload
+          ls -lh usitask-unsigned.ipa
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
           name: usitask-ios-ipa
-          path: build/ios/iphoneos/usitask-unsigned.ipa
+          path: |
+            build/ios/Release-iphoneos/usitask-unsigned.ipa
+            build/ios/iphoneos/usitask-unsigned.ipa

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/constants/api_endpoints.dart';
 import '../core/services/api_service.dart';
+import '../core/services/notification_service.dart';
 import '../l10n/app_localizations.dart';
 import '../models/dashboard_stats.dart';
 import '../providers/auth_provider.dart';
@@ -32,6 +33,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _loadDashboard();
     context.read<NotificationProvider>().fetchUnreadCount();
+    LocalNotificationService.requestPermissions();
   }
 
   Future<void> _loadDashboard() async {

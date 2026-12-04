@@ -1,6 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:usitask/core/services/notification_service.dart';
 import 'package:usitask/core/theme/app_theme.dart';
 import 'package:usitask/l10n/app_localizations.dart';
 import 'package:usitask/models/assignment.dart';
@@ -355,6 +359,31 @@ void main() {
       await tester.pump();
 
       expect(find.text('تم التسليم في الموعد'), findsOneWidget);
+    });
+
+    test('LocalNotificationService initializes safely on iOS target platform', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      IOSFlutterLocalNotificationsPlugin.registerWith();
+
+      const channel = MethodChannel('dexterous.com/flutter/local_notifications');
+      String? invokedMethod;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (call) async {
+          invokedMethod = call.method;
+          if (call.method == 'initialize') return true;
+          return null;
+        },
+      );
+
+      try {
+        await LocalNotificationService.initialize();
+        expect(invokedMethod, 'initialize');
+      } finally {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+        debugDefaultTargetPlatformOverride = null;
+      }
     });
   });
 }
