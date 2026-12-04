@@ -51,6 +51,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     }
     if (!mounted) return;
     final authProvider = context.read<AuthProvider>();
+    await authProvider.ensureAuthChecked();
+    if (!mounted) return;
 
     if (!onboardingDone) {
       Navigator.pushReplacement(

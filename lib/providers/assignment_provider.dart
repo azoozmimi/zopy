@@ -67,10 +67,8 @@ class AssignmentProvider extends ChangeNotifier {
             .toList();
         _assignments = list;
 
-        // Schedule local reminders for active assignments
-        for (final a in _assignments) {
-          LocalNotificationService.scheduleAssignmentReminders(a);
-        }
+        // Schedule OS deadline reminders for nearest active assignments (respects iOS 64 pending limit)
+        await rescheduleAllReminders();
       } else {
         _errorMessage = 'فشل تحميل التكاليف';
       }
@@ -123,6 +121,11 @@ class AssignmentProvider extends ChangeNotifier {
             attachments: old.attachments,
           );
           notifyListeners();
+          if (newStatus == AssignmentStatusType.completed) {
+            await LocalNotificationService.cancelAssignmentReminders(assignmentId);
+          } else {
+            await LocalNotificationService.scheduleAssignmentReminders(_assignments[index]);
+          }
         }
         return true;
       }
@@ -306,5 +309,28 @@ class AssignmentProvider extends ChangeNotifier {
     } catch (_) {
       return false;
     }
+  }
+
+  Future<void> rescheduleAllReminders() async {
+    final active = _assignments
+        .where((a) => !a.isCancelled && !a.isOverdue && !a.isCompleted && !a.isSubmitted)
+        .toList()
+      ..sort((a, b) => a.deadlineUtc.compareTo(b.deadlineUtc));
+
+    // Cap to nearest 20 assignments (up to 60 scheduled alerts < iOS 64 limit)
+    final toSchedule = active.take(20);
+    for (final a in toSchedule) {
+      await LocalNotificationService.scheduleAssignmentReminders(a);
+    }
+  }
+
+  void reset() {
+    _assignments = [];
+    _isLoading = false;
+    _errorMessage = null;
+    _filter = 'all';
+    _selectedCourseId = null;
+    _searchQuery = '';
+    notifyListeners();
   }
 }

@@ -4,15 +4,26 @@ import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:usitask/core/services/notification_service.dart';
+import 'package:usitask/core/services/storage_service.dart';
 import 'package:usitask/core/theme/app_theme.dart';
 import 'package:usitask/l10n/app_localizations.dart';
 import 'package:usitask/models/assignment.dart';
 import 'package:usitask/models/course.dart';
 import 'package:usitask/models/user.dart';
+import 'package:usitask/providers/announcement_provider.dart';
+import 'package:usitask/providers/assignment_provider.dart';
+import 'package:usitask/providers/auth_provider.dart';
+import 'package:usitask/providers/course_provider.dart';
+import 'package:usitask/providers/locale_provider.dart';
+import 'package:usitask/providers/notification_provider.dart';
+import 'package:usitask/screens/login_screen.dart';
 import 'package:usitask/widgets/assignment_card.dart';
 import 'package:usitask/widgets/countdown_timer_widget.dart';
 import 'package:usitask/widgets/empty_state_widget.dart';
+import 'package:usitask/widgets/main_drawer.dart';
 
 void main() {
   group('1. Business Logic and Model Unit Tests', () {
@@ -384,6 +395,173 @@ void main() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
         debugDefaultTargetPlatformOverride = null;
       }
+    });
+
+    test('LocalNotificationService schedules OS deadline reminders', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({});
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      IOSFlutterLocalNotificationsPlugin.registerWith();
+
+      const channel = MethodChannel('dexterous.com/flutter/local_notifications');
+      final calls = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (call) async {
+          calls.add(call.method);
+          if (call.method == 'initialize') return true;
+          return null;
+        },
+      );
+
+      final assignment = Assignment(
+        id: 77,
+        courseId: 1,
+        courseNameAr: 'برمجة',
+        courseNameEn: 'Programming',
+        courseCode: 'CS101',
+        doctorName: 'د. علي',
+        cohortId: 1,
+        cohortName: 'IT23',
+        title: 'مشروع',
+        description: 'وصف',
+        instructions: 'تعليمات',
+        publicationDateUtc: DateTime.now().toUtc(),
+        deadlineUtc: DateTime.now().toUtc().add(const Duration(days: 5)),
+        createdByUserId: 1,
+        createdByUserName: 'مندوب',
+        isPublished: true,
+        isCancelled: false,
+        createdAtUtc: DateTime.now().toUtc(),
+        userStatus: AssignmentStatusType.notStarted,
+        attachments: [],
+      );
+
+      try {
+        await LocalNotificationService.scheduleAssignmentReminders(assignment);
+        expect(calls.where((m) => m == 'zonedSchedule').length, 3);
+      } finally {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    test('AuthProvider restores persisted session and clears it on logout', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({});
+
+      final user = User(
+        id: 10,
+        fullName: 'طالب تجريبي',
+        email: 's@usitask.edu',
+        username: 'student_test',
+        role: 'Student',
+      );
+      await StorageService.saveTokens(token: 'jwt_token_123', refreshToken: 'refresh_123');
+      await StorageService.saveUser(user);
+
+      final auth = AuthProvider();
+      await auth.ensureAuthChecked();
+      expect(auth.isAuthenticated, true);
+      expect(auth.user?.email, 's@usitask.edu');
+
+      await auth.logout();
+      expect(auth.isAuthenticated, false);
+      expect(await StorageService.getToken(), isNull);
+      expect(await StorageService.getUser(), isNull);
+    });
+
+    testWidgets('MainDrawer logout button logs out and navigates to LoginScreen', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      const secureChannel = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+      final secureStore = <String, String>{};
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        secureChannel,
+        (call) async {
+          final args = call.arguments as Map<dynamic, dynamic>?;
+          final key = args?['key'] as String?;
+          switch (call.method) {
+            case 'write':
+              if (key != null && args?['value'] != null) {
+                secureStore[key] = args!['value'] as String;
+              }
+              return null;
+            case 'read':
+              return key != null ? secureStore[key] : null;
+            case 'delete':
+              if (key != null) secureStore.remove(key);
+              return null;
+            default:
+              return null;
+          }
+        },
+      );
+
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(secureChannel, null);
+      });
+
+      await StorageService.saveTokens(token: 'jwt_token_123', refreshToken: 'refresh_123');
+      await StorageService.saveUser(User(
+        id: 10,
+        fullName: 'طالب تجريبي',
+        email: 's@usitask.edu',
+        username: 'student_test',
+        role: 'Student',
+      ));
+
+      final auth = AuthProvider();
+      await auth.ensureAuthChecked();
+      expect(auth.isAuthenticated, true);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider(create: (_) => LocaleProvider()),
+            ChangeNotifierProvider.value(value: auth),
+            ChangeNotifierProvider(create: (_) => AssignmentProvider()),
+            ChangeNotifierProvider(create: (_) => AnnouncementProvider()),
+            ChangeNotifierProvider(create: (_) => NotificationProvider()),
+            ChangeNotifierProvider(create: (_) => CourseProvider()),
+          ],
+          child: MaterialApp(
+            locale: const Locale('ar'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: Scaffold(
+              appBar: AppBar(title: const Text('Home')),
+              drawer: const MainDrawer(currentRoute: 'home'),
+              body: const Center(child: Text('HomeBody')),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Open drawer
+      final scaffoldState = tester.state<ScaffoldState>(find.byType(Scaffold));
+      scaffoldState.openDrawer();
+      await tester.pumpAndSettle();
+
+      // Tap logout in drawer
+      await tester.tap(find.text('تسجيل الخروج'));
+      await tester.pumpAndSettle();
+
+      // Confirm logout dialog
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.tap(find.widgetWithText(ElevatedButton, 'تسجيل الخروج'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(auth.isAuthenticated, false);
+      expect(find.byType(LoginScreen), findsOneWidget);
     });
   });
 }

@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../models/notification_item.dart';
+import '../providers/auth_provider.dart';
 import '../providers/notification_provider.dart';
 import '../widgets/empty_state_widget.dart';
 import '../widgets/main_drawer.dart';
@@ -20,7 +21,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<NotificationProvider>().fetchNotifications();
+      final userId = context.read<AuthProvider>().user?.id;
+      context.read<NotificationProvider>().fetchNotifications(userId: userId);
     });
   }
 
@@ -74,7 +76,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: () => provider.fetchNotifications(),
+        onRefresh: () => provider.fetchNotifications(userId: context.read<AuthProvider>().user?.id),
         child: provider.isLoading
             ? const Center(child: CircularProgressIndicator())
             : provider.notifications.isEmpty

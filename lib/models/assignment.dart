@@ -219,6 +219,8 @@ class Assignment {
 
   bool get isSubmitted => mySubmission != null;
 
+  bool get isCompleted => userStatus == AssignmentStatusType.completed;
+
   bool get isSubmissionLate => mySubmission?.isLate ?? false;
 
   bool get isOverdue => DateTime.now().toUtc().isAfter(deadlineUtc) && !isSubmitted && userStatus != AssignmentStatusType.completed;

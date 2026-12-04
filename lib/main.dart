@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
+import 'core/constants/api_endpoints.dart';
 import 'core/services/api_service.dart';
 import 'core/services/notification_service.dart';
+import 'core/services/storage_service.dart';
 import 'core/theme/app_theme.dart';
 import 'l10n/app_localizations.dart';
 import 'providers/announcement_provider.dart';
@@ -17,6 +19,14 @@ import 'screens/splash_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Restore saved API server URL before initializing network/auth
+  try {
+    final savedBaseUrl = await StorageService.getBaseUrl();
+    if (savedBaseUrl != null && savedBaseUrl.isNotEmpty) {
+      ApiEndpoints.setBaseUrl(savedBaseUrl);
+    }
+  } catch (_) {}
+
   // Initialize Core Services
   ApiService.initialize();
   try {
@@ -30,7 +40,7 @@ void main() async {
       providers: [
         ChangeNotifierProvider(create: (_) => LocaleProvider()),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
-        ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(create: (_) => AuthProvider(), lazy: false),
         ChangeNotifierProvider(create: (_) => AssignmentProvider()),
         ChangeNotifierProvider(create: (_) => AnnouncementProvider()),
         ChangeNotifierProvider(create: (_) => NotificationProvider()),
@@ -41,8 +51,36 @@ void main() async {
   );
 }
 
-class UsiTaskApp extends StatelessWidget {
+class UsiTaskApp extends StatefulWidget {
   const UsiTaskApp({super.key});
+
+  @override
+  State<UsiTaskApp> createState() => _UsiTaskAppState();
+}
+
+class _UsiTaskAppState extends State<UsiTaskApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      final auth = context.read<AuthProvider>();
+      final user = auth.user;
+      if (auth.isAuthenticated && user != null) {
+        context.read<NotificationProvider>().syncAndNotify(userId: user.id);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

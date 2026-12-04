@@ -28,4 +28,10 @@ class CourseProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  void reset() {
+    _courses = [];
+    _isLoading = false;
+    notifyListeners();
+  }
 }

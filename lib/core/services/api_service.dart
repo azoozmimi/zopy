@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
@@ -14,6 +15,59 @@ class ApiService {
     },
   ));
 
+  static Completer<String?>? _refreshCompleter;
+
+  static Future<String?> _refreshAccessToken() async {
+    if (_refreshCompleter != null) {
+      return _refreshCompleter!.future;
+    }
+    _refreshCompleter = Completer<String?>();
+    try {
+      final refreshToken = await StorageService.getRefreshToken();
+      if (refreshToken == null || refreshToken.isEmpty) {
+        _refreshCompleter!.complete(null);
+        return null;
+      }
+
+      final refreshResponse = await Dio(BaseOptions(
+        connectTimeout: const Duration(seconds: 15),
+        receiveTimeout: const Duration(seconds: 20),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+      )).post(
+        ApiEndpoints.refreshToken,
+        data: {'refreshToken': refreshToken},
+      );
+
+      if (refreshResponse.statusCode == 200) {
+        final newToken = refreshResponse.data['token'] as String?;
+        final newRefreshToken = refreshResponse.data['refreshToken'] as String?;
+        if (newToken != null && newToken.isNotEmpty && newRefreshToken != null && newRefreshToken.isNotEmpty) {
+          await StorageService.saveTokens(token: newToken, refreshToken: newRefreshToken);
+          _refreshCompleter!.complete(newToken);
+          return newToken;
+        }
+      }
+      _refreshCompleter!.complete(null);
+      return null;
+    } on DioException catch (e) {
+      // Only clear session if the server explicitly rejected the refresh token (401/403)
+      final status = e.response?.statusCode;
+      if (status == 401 || status == 403) {
+        await StorageService.clearTokens();
+      }
+      _refreshCompleter!.complete(null);
+      return null;
+    } catch (_) {
+      _refreshCompleter!.complete(null);
+      return null;
+    } finally {
+      _refreshCompleter = null;
+    }
+  }
+
   static void initialize() {
     _dio.interceptors.clear();
     _dio.interceptors.add(InterceptorsWrapper(
@@ -25,38 +79,31 @@ class ApiService {
         return handler.next(options);
       },
       onError: (DioException error, handler) async {
-        if (error.response?.statusCode == 401) {
-          // Attempt token refresh
-          final refreshToken = await StorageService.getRefreshToken();
-          if (refreshToken != null) {
-            try {
-              final refreshResponse = await Dio().post(
-                ApiEndpoints.refreshToken,
-                data: {'refreshToken': refreshToken},
-              );
-              if (refreshResponse.statusCode == 200) {
-                final newToken = refreshResponse.data['token'];
-                final newRefreshToken = refreshResponse.data['refreshToken'];
-                await StorageService.saveTokens(token: newToken, refreshToken: newRefreshToken);
+        final path = error.requestOptions.path;
+        final isAuthEndpoint = path.contains('/api/auth/login') ||
+            path.contains('/api/auth/register') ||
+            path.contains('/api/auth/refresh-token');
 
-                // Retry original request
-                final opts = Options(
-                  method: error.requestOptions.method,
-                  headers: {
-                    ...error.requestOptions.headers,
-                    'Authorization': 'Bearer $newToken',
-                  },
-                );
-                final cloneReq = await _dio.request(
-                  error.requestOptions.path,
-                  options: opts,
-                  data: error.requestOptions.data,
-                  queryParameters: error.requestOptions.queryParameters,
-                );
-                return handler.resolve(cloneReq);
-              }
+        if (error.response?.statusCode == 401 && !isAuthEndpoint) {
+          final newToken = await _refreshAccessToken();
+          if (newToken != null && newToken.isNotEmpty) {
+            try {
+              final opts = Options(
+                method: error.requestOptions.method,
+                headers: {
+                  ...error.requestOptions.headers,
+                  'Authorization': 'Bearer $newToken',
+                },
+              );
+              final cloneReq = await _dio.request(
+                error.requestOptions.path,
+                options: opts,
+                data: error.requestOptions.data,
+                queryParameters: error.requestOptions.queryParameters,
+              );
+              return handler.resolve(cloneReq);
             } catch (_) {
-              await StorageService.clearTokens();
+              return handler.next(error);
             }
           }
         }

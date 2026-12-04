@@ -3,12 +3,13 @@ import 'package:provider/provider.dart';
 import '../core/constants/api_endpoints.dart';
 import '../core/services/api_service.dart';
 import '../core/services/storage_service.dart';
+import '../core/utils/logout_helper.dart';
 import '../l10n/app_localizations.dart';
+import '../providers/assignment_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/locale_provider.dart';
 import '../providers/theme_provider.dart';
 import '../widgets/main_drawer.dart';
-import 'login_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -29,14 +30,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _loadPreferences() async {
+    final localPrefs = await StorageService.getNotificationPrefs();
+    if (mounted) {
+      setState(() {
+        _remind3Days = localPrefs['remind3Days'] ?? true;
+        _remind1Day = localPrefs['remind1Day'] ?? true;
+        _remind3Hours = localPrefs['remind3Hours'] ?? true;
+      });
+    }
+
     try {
       final res = await ApiService.get(ApiEndpoints.notificationPreferences);
       if (res.statusCode == 200 && mounted) {
+        final r3d = res.data['remindThreeDaysBefore'] as bool? ?? true;
+        final r1d = res.data['remindOneDayBefore'] as bool? ?? true;
+        final r3h = res.data['remindThreeHoursBefore'] as bool? ?? true;
         setState(() {
-          _remind3Days = res.data['remindThreeDaysBefore'] as bool? ?? true;
-          _remind1Day = res.data['remindOneDayBefore'] as bool? ?? true;
-          _remind3Hours = res.data['remindThreeHoursBefore'] as bool? ?? true;
+          _remind3Days = r3d;
+          _remind1Day = r1d;
+          _remind3Hours = r3h;
         });
+        await StorageService.saveNotificationPrefs(
+          remind3Days: r3d,
+          remind1Day: r1d,
+          remind3Hours: r3h,
+        );
         return;
       }
     } catch (_) {}
@@ -48,6 +66,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (key == '1day') _remind1Day = val;
       if (key == '3hours') _remind3Hours = val;
     });
+
+    await StorageService.saveNotificationPrefs(
+      remind3Days: _remind3Days,
+      remind1Day: _remind1Day,
+      remind3Hours: _remind3Hours,
+    );
+    if (mounted) {
+      context.read<AssignmentProvider>().rescheduleAllReminders();
+    }
 
     try {
       await ApiService.put(
@@ -383,33 +410,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 backgroundColor: Colors.red.shade700,
                 foregroundColor: Colors.white,
               ),
-              onPressed: () async {
-                final confirm = await showDialog<bool>(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    title: Text(l10n.logout),
-                    content: Text(l10n.logoutConfirm),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.cancel)),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                        onPressed: () => Navigator.pop(ctx, true),
-                        child: Text(l10n.logout),
-                      ),
-                    ],
-                  ),
-                );
-
-                if (confirm == true && mounted) {
-                  await auth.logout();
-                  if (mounted) {
-                    Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute(builder: (_) => const LoginScreen()),
-                      (route) => false,
-                    );
-                  }
-                }
-              },
+              onPressed: () => LogoutHelper.confirmAndLogout(context),
               child: Text(l10n.logout),
             ),
             const SizedBox(height: 24),

@@ -16,6 +16,7 @@ class AuthProvider extends ChangeNotifier {
   AuthStatus _status = AuthStatus.initial;
   User? _user;
   String? _errorMessage;
+  Future<void>? _authCheckFuture;
 
   AuthStatus get status => _status;
   User? get user => _user;
@@ -23,41 +24,68 @@ class AuthProvider extends ChangeNotifier {
   bool get isAuthenticated => _status == AuthStatus.authenticated && _user != null;
 
   AuthProvider() {
-    checkAuth();
+    _authCheckFuture = checkAuth();
+  }
+
+  Future<void> ensureAuthChecked() async {
+    _authCheckFuture ??= checkAuth();
+    await _authCheckFuture;
   }
 
   Future<void> checkAuth() async {
     _status = AuthStatus.loading;
     notifyListeners();
 
-    // Check if custom base url saved
-    final savedBaseUrl = await StorageService.getBaseUrl();
-    if (savedBaseUrl != null && savedBaseUrl.isNotEmpty) {
-      ApiEndpoints.setBaseUrl(savedBaseUrl);
-    }
-
-    final token = await StorageService.getToken();
-    final cachedUser = await StorageService.getUser();
-
-    if (token != null && cachedUser != null) {
-      _user = cachedUser;
-      _status = AuthStatus.authenticated;
-      notifyListeners();
-
-      // Optionally refresh profile from server in background
-      try {
-        final res = await ApiService.get(ApiEndpoints.profile);
-        if (res.statusCode == 200) {
-          _user = User.fromJson(res.data);
-          await StorageService.saveUser(_user!);
-          notifyListeners();
-        }
-      } catch (_) {
-        // Keep cached user if offline
+    try {
+      // Check if custom base url saved
+      final savedBaseUrl = await StorageService.getBaseUrl();
+      if (savedBaseUrl != null && savedBaseUrl.isNotEmpty) {
+        ApiEndpoints.setBaseUrl(savedBaseUrl);
       }
-    } else {
+
+      final token = await StorageService.getToken();
+      final cachedUser = await StorageService.getUser();
+
+      if (token != null && token.isNotEmpty && cachedUser != null) {
+        _user = cachedUser;
+        _status = AuthStatus.authenticated;
+        notifyListeners();
+
+        // Refresh profile from server in background without blocking startup
+        _refreshProfileInBackground();
+      } else {
+        _user = null;
+        _status = AuthStatus.unauthenticated;
+        notifyListeners();
+      }
+    } catch (_) {
+      _user = null;
       _status = AuthStatus.unauthenticated;
       notifyListeners();
+    }
+  }
+
+  Future<void> _refreshProfileInBackground() async {
+    try {
+      final res = await ApiService.get(ApiEndpoints.profile);
+      if (res.statusCode == 200) {
+        _user = User.fromJson(res.data);
+        await StorageService.saveUser(_user!);
+        notifyListeners();
+      }
+    } on DioException catch (e) {
+      // Only sign out if tokens were explicitly cleared after refresh failure
+      if (e.response?.statusCode == 401) {
+        final remainingToken = await StorageService.getToken();
+        if (remainingToken == null || remainingToken.isEmpty) {
+          await StorageService.clearUser();
+          _user = null;
+          _status = AuthStatus.unauthenticated;
+          notifyListeners();
+        }
+      }
+    } catch (_) {
+      // Keep cached user session if offline or server temporarily unreachable
     }
   }
 
@@ -160,11 +188,18 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> logout() async {
-    await StorageService.clearTokens();
-    await StorageService.clearUser();
-    _user = null;
-    _status = AuthStatus.unauthenticated;
-    notifyListeners();
+    try {
+      await StorageService.clearTokens();
+      await StorageService.clearUser();
+    } catch (_) {
+      // Ensure in-memory auth state is always cleared
+    } finally {
+      _user = null;
+      _errorMessage = null;
+      _status = AuthStatus.unauthenticated;
+      _authCheckFuture = Future.value();
+      notifyListeners();
+    }
   }
 
   Future<bool> changePassword(String currentPassword, String newPassword) async {

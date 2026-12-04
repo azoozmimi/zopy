@@ -78,4 +78,11 @@ class AnnouncementProvider extends ChangeNotifier {
       return false;
     }
   }
+
+  void reset() {
+    _announcements = [];
+    _isLoading = false;
+    _errorMessage = null;
+    notifyListeners();
+  }
 }

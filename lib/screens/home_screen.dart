@@ -5,6 +5,7 @@ import '../core/services/api_service.dart';
 import '../core/services/notification_service.dart';
 import '../l10n/app_localizations.dart';
 import '../models/dashboard_stats.dart';
+import '../providers/assignment_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/notification_provider.dart';
 import '../widgets/assignment_card.dart';
@@ -32,8 +33,19 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _loadDashboard();
-    context.read<NotificationProvider>().fetchUnreadCount();
-    LocalNotificationService.requestPermissions();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await LocalNotificationService.requestPermissions();
+      if (!mounted) return;
+      final user = context.read<AuthProvider>().user;
+      final notifProvider = context.read<NotificationProvider>();
+      final assignmentProvider = context.read<AssignmentProvider>();
+      if (user != null) {
+        notifProvider.startPolling(user.id);
+      } else {
+        notifProvider.fetchUnreadCount();
+      }
+      assignmentProvider.fetchAssignments();
+    });
   }
 
   Future<void> _loadDashboard() async {
