@@ -23,16 +23,37 @@ class _CountdownTimerWidgetState extends State<CountdownTimerWidget> {
   @override
   void initState() {
     super.initState();
-    _updateRemaining();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _updateRemaining());
+    _syncTimer();
   }
 
-  void _updateRemaining() {
-    if (mounted) {
-      setState(() {
-        _remaining = widget.deadlineUtc.difference(DateTime.now().toUtc());
-      });
+  @override
+  void didUpdateWidget(covariant CountdownTimerWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.deadlineUtc != widget.deadlineUtc || oldWidget.isCompleted != widget.isCompleted) {
+      _syncTimer();
     }
+  }
+
+  void _syncTimer() {
+    _timer?.cancel();
+    _remaining = widget.deadlineUtc.difference(DateTime.now().toUtc());
+    if (widget.isCompleted || _remaining.isNegative) return;
+
+    // Tick every 1s only when < 24h remain (when seconds are visible); otherwise tick every 30s
+    final interval = _remaining.inDays > 0 ? const Duration(seconds: 30) : const Duration(seconds: 1);
+    _timer = Timer.periodic(interval, (_) {
+      if (!mounted) return;
+      final nextRemaining = widget.deadlineUtc.difference(DateTime.now().toUtc());
+      final needsFasterTick = _remaining.inDays > 0 && nextRemaining.inDays == 0;
+      setState(() {
+        _remaining = nextRemaining;
+      });
+      if (nextRemaining.isNegative) {
+        _timer?.cancel();
+      } else if (needsFasterTick) {
+        _syncTimer();
+      }
+    });
   }
 
   @override
@@ -58,7 +79,10 @@ class _CountdownTimerWidgetState extends State<CountdownTimerWidget> {
           children: [
             const Icon(Icons.check_circle, size: 16, color: Colors.green),
             const SizedBox(width: 4),
-            Text(l10n.statusCompleted, style: const TextStyle(color: Colors.green, fontSize: 12, fontWeight: FontWeight.bold)),
+            Text(
+              l10n.statusCompleted,
+              style: const TextStyle(color: Colors.green, fontSize: 12, fontWeight: FontWeight.bold),
+            ),
           ],
         ),
       );
@@ -77,7 +101,10 @@ class _CountdownTimerWidgetState extends State<CountdownTimerWidget> {
           children: [
             const Icon(Icons.warning_amber_rounded, size: 16, color: Colors.red),
             const SizedBox(width: 4),
-            Text(l10n.deadlinePassed, style: const TextStyle(color: Colors.red, fontSize: 12, fontWeight: FontWeight.bold)),
+            Text(
+              l10n.deadlinePassed,
+              style: const TextStyle(color: Colors.red, fontSize: 12, fontWeight: FontWeight.bold),
+            ),
           ],
         ),
       );

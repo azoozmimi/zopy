@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../core/config/api_config.dart';
 import '../core/constants/api_endpoints.dart';
 import '../core/services/api_service.dart';
 import '../core/services/storage_service.dart';
+import '../core/utils/app_feedback.dart';
 import '../core/utils/logout_helper.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/assignment_provider.dart';
@@ -10,6 +12,7 @@ import '../providers/auth_provider.dart';
 import '../providers/locale_provider.dart';
 import '../providers/theme_provider.dart';
 import '../widgets/main_drawer.dart';
+import '../widgets/server_config_dialog.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -140,44 +143,70 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  void _showServerConfigDialog() {
-    final controller = TextEditingController(text: ApiEndpoints.baseUrl);
+  void _showEditProfileDialog() {
+    final auth = context.read<AuthProvider>();
+    final user = auth.user;
+    if (user == null) return;
+
+    final nameController = TextEditingController(text: user.fullName);
+    final studentIdController = TextEditingController(text: user.studentId ?? '');
+    final l10n = AppLocalizations.of(context)!;
+    final isAr = Localizations.localeOf(context).languageCode == 'ar';
+
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('إعداد خادم الـ API / Server URL'),
+        title: Text(isAr ? 'تعديل الملف الشخصي' : 'Edit Profile'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'لمحاكي أندرويد: http://10.0.2.2:5000\nلمحاكي آيفون: http://localhost:5000\nللجهاز الحقيقي (آيفون أو أندرويد): ضع عنوان IP لحاسوبك (مثال: http://192.168.1.15:5000)',
-              style: TextStyle(fontSize: 12, color: Colors.grey),
+            TextField(
+              controller: nameController,
+              decoration: InputDecoration(labelText: l10n.fullName),
             ),
             const SizedBox(height: 12),
             TextField(
-              controller: controller,
-              decoration: const InputDecoration(labelText: 'URL'),
+              controller: studentIdController,
+              decoration: InputDecoration(labelText: l10n.studentId),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.cancel)),
           ElevatedButton(
+            style: ElevatedButton.styleFrom(minimumSize: const Size(90, 42)),
             onPressed: () async {
-              final newUrl = controller.text.trim();
-              if (newUrl.isNotEmpty) {
-                ApiEndpoints.setBaseUrl(newUrl);
-                await StorageService.saveBaseUrl(newUrl);
-                setState(() {});
-              }
+              if (nameController.text.trim().isEmpty) return;
               Navigator.pop(ctx);
+              final ok = await auth.updateProfile(
+                fullName: nameController.text.trim(),
+                studentId: studentIdController.text.trim(),
+              );
+              if (mounted) {
+                if (ok) {
+                  AppFeedback.showSuccess(
+                    context,
+                    isAr ? 'تم تحديث الملف الشخصي بنجاح' : 'Profile updated successfully',
+                  );
+                } else {
+                  AppFeedback.showError(
+                    context,
+                    isAr ? 'تعذر تحديث الملف الشخصي' : 'Failed to update profile',
+                  );
+                }
+              }
             },
-            child: const Text('حفظ'),
+            child: Text(l10n.save),
           ),
         ],
       ),
     );
+  }
+
+  void _showServerConfigDialog() {
+    ServerConfigDialog.show(context, onSaved: () {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -351,13 +380,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             // Security & Settings
             Text(
-              'الأمان والاتصال',
+              Localizations.localeOf(context).languageCode == 'ar' ? 'الأمان والاتصال' : 'Security & Connection',
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Card(
               child: Column(
                 children: [
+                  ListTile(
+                    leading: const Icon(Icons.edit_outlined),
+                    title: Text(
+                      Localizations.localeOf(context).languageCode == 'ar' ? 'تعديل الملف الشخصي' : 'Edit Profile',
+                    ),
+                    trailing: const Icon(Icons.arrow_forward_ios, size: 14),
+                    onTap: _showEditProfileDialog,
+                  ),
+                  const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.password_outlined),
                     title: Text(l10n.newPassword),
@@ -367,8 +405,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.dns_outlined),
-                    title: const Text('عنوان خادم الـ API'),
-                    subtitle: Text(ApiEndpoints.baseUrl, style: const TextStyle(fontSize: 12)),
+                    title: Text(
+                      Localizations.localeOf(context).languageCode == 'ar' ? 'عنوان خادم الـ API' : 'API Server URL',
+                    ),
+                    subtitle: Text(
+                      ApiConfig.baseUrl,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12),
+                    ),
                     trailing: const Icon(Icons.edit, size: 18),
                     onTap: _showServerConfigDialog,
                   ),

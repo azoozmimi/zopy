@@ -1,6 +1,9 @@
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../core/utils/app_feedback.dart';
 import '../l10n/app_localizations.dart';
 import '../models/assignment.dart';
 import '../providers/assignment_provider.dart';
@@ -36,6 +39,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
   int _maxFileSizeMB = 25;
   bool _allowReplacement = true;
   bool _allowLateSubmission = false;
+  final List<File> _pickedAttachments = [];
 
   bool get isEditing => widget.assignmentToEdit != null;
 
@@ -131,7 +135,28 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
     });
   }
 
+  Future<void> _pickAttachments() async {
+    try {
+      final result = await FilePicker.pickFiles(allowMultiple: true);
+      if (result != null && result.paths.isNotEmpty && mounted) {
+        setState(() {
+          for (final p in result.paths) {
+            if (p != null) {
+              final f = File(p);
+              if (!_pickedAttachments.any((existing) => existing.path == f.path)) {
+                _pickedAttachments.add(f);
+              }
+            }
+          }
+        });
+      }
+    } catch (e) {
+      if (mounted) AppFeedback.showError(context, 'تعذر اختيار الملفات: $e');
+    }
+  }
+
   Future<void> _submit() async {
+    if (_isSubmitting) return;
     if (!_formKey.currentState!.validate()) return;
     if (_selectedCourseId == null && !isEditing) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -181,6 +206,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
         maxFileSizeMB: _maxFileSizeMB,
         allowReplacement: _allowReplacement,
         allowLateSubmission: _allowLateSubmission,
+        attachments: _pickedAttachments.isNotEmpty ? _pickedAttachments : null,
       );
     }
 
@@ -188,16 +214,12 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
       setState(() => _isSubmitting = false);
       if (success) {
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(isEditing ? 'تم تحديث التكليف بنجاح' : 'تم نشر التكليف وإشعار الطلاب بنجاح'),
-            backgroundColor: Colors.green.shade700,
-          ),
+        AppFeedback.showSuccess(
+          context,
+          isEditing ? 'تم تحديث التكليف بنجاح' : 'تم نشر التكليف وإشعار الطلاب بنجاح',
         );
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('حدث خطأ أثناء حفظ التكليف'), backgroundColor: Colors.red),
-        );
+        AppFeedback.showError(context, 'حدث خطأ أثناء حفظ التكليف');
       }
     }
   }
@@ -224,6 +246,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
               if (!isEditing) ...[
                 DropdownButtonFormField<int>(
                   value: _selectedCourseId,
+                  isExpanded: true,
                   decoration: InputDecoration(
                     labelText: l10n.selectCourse,
                     prefixIcon: const Icon(Icons.school_outlined),
@@ -231,7 +254,10 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
                   items: courseProvider.courses.map((c) {
                     return DropdownMenuItem<int>(
                       value: c.id,
-                      child: Text('${c.code} - ${c.localizedName(isAr ? 'ar' : 'en')}'),
+                      child: Text(
+                        '${c.code} - ${c.localizedName(isAr ? 'ar' : 'en')}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     );
                   }).toList(),
                   onChanged: (val) => setState(() => _selectedCourseId = val),
@@ -281,7 +307,11 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.calendar_month, size: 18),
-                      label: Text('${l10n.selectDeadlineDate}: ${dateFormat.format(_deadlineDate)}'),
+                      label: Text(
+                        dateFormat.format(_deadlineDate),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       onPressed: _pickDate,
                     ),
                   ),
@@ -289,7 +319,11 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.access_time, size: 18),
-                      label: Text('${l10n.selectDeadlineTime}: ${_deadlineTime.format(context)}'),
+                      label: Text(
+                        _deadlineTime.format(context),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       onPressed: _pickTime,
                     ),
                   ),
@@ -377,6 +411,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
                       // Max File Size Dropdown
                       DropdownButtonFormField<int>(
                         value: _maxFileSizeMB,
+                        isExpanded: true,
                         decoration: InputDecoration(
                           labelText: l10n.maxFileSize,
                           prefixIcon: const Icon(Icons.data_usage),
@@ -423,6 +458,54 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
                 ),
               ),
               const SizedBox(height: 16),
+
+              // Attachments Picker (for new assignments)
+              if (!isEditing) ...[
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '${l10n.attachments} (${_pickedAttachments.length})',
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                            ),
+                            TextButton.icon(
+                              onPressed: _isSubmitting ? null : _pickAttachments,
+                              icon: const Icon(Icons.attach_file, size: 18),
+                              label: Text(isAr ? 'إرفاق ملفات' : 'Attach Files'),
+                            ),
+                          ],
+                        ),
+                        if (_pickedAttachments.isNotEmpty) ...[
+                          const Divider(height: 12),
+                          ..._pickedAttachments.map(
+                            (file) => ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.insert_drive_file, size: 20),
+                              title: Text(
+                                file.path.split(Platform.pathSeparator).last,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              trailing: IconButton(
+                                icon: const Icon(Icons.close, size: 18, color: Colors.red),
+                                onPressed: () => setState(() => _pickedAttachments.remove(file)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
 
               // External Links
               TextFormField(

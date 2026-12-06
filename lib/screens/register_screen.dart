@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../core/utils/app_feedback.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import 'home_screen.dart';
@@ -18,8 +19,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   final _studentIdController = TextEditingController();
-  final _joiningCodeController = TextEditingController(text: 'UST-IT2023');
+  final _joiningCodeController = TextEditingController();
   bool _obscurePassword = true;
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -33,7 +35,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _submit() async {
+    if (_isSubmitting) return;
     if (!_formKey.currentState!.validate()) return;
+
+    FocusScope.of(context).unfocus();
+    setState(() => _isSubmitting = true);
 
     final auth = context.read<AuthProvider>();
     final success = await auth.register(
@@ -45,20 +51,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
       joiningCode: _joiningCodeController.text.trim(),
     );
 
-    if (success && mounted) {
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
+
+    if (success) {
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(builder: (_) => const HomeScreen()),
         (route) => false,
       );
-    } else if (mounted && auth.errorMessage != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(auth.errorMessage!),
-          backgroundColor: Colors.red.shade700,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    } else if (auth.errorMessage != null) {
+      AppFeedback.showError(context, auth.errorMessage!);
     }
   }
 
@@ -66,6 +69,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final auth = context.watch<AuthProvider>();
+    final colorScheme = Theme.of(context).colorScheme;
+    final isAr = Localizations.localeOf(context).languageCode == 'ar';
+    final isBusy = _isSubmitting || auth.status == AuthStatus.loading;
 
     return Scaffold(
       appBar: AppBar(
@@ -73,136 +79,171 @@ class _RegisterScreenState extends State<RegisterScreen> {
         elevation: 0,
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'انضم إلى دفعتك الأكاديمية',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'أدخل بياناتك ورمز الانضمام لمتابعة التكاليف والإعلانات',
-                  style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-                ),
-                const SizedBox(height: 24),
-
-                // Full Name
-                TextFormField(
-                  controller: _fullNameController,
-                  decoration: InputDecoration(
-                    labelText: l10n.fullName,
-                    prefixIcon: const Icon(Icons.badge_outlined),
-                  ),
-                  validator: (val) {
-                    if (val == null || val.trim().isEmpty) return l10n.fieldRequired;
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 14),
-
-                // Email
-                TextFormField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: 'البريد الإلكتروني / Email',
-                    prefixIcon: Icon(Icons.email_outlined),
-                  ),
-                  validator: (val) {
-                    if (val == null || val.trim().isEmpty) return l10n.fieldRequired;
-                    if (!val.contains('@')) return l10n.invalidEmail;
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 14),
-
-                // Username
-                TextFormField(
-                  controller: _usernameController,
-                  decoration: const InputDecoration(
-                    labelText: 'اسم المستخدم / Username',
-                    prefixIcon: Icon(Icons.alternate_email),
-                  ),
-                  validator: (val) {
-                    if (val == null || val.trim().isEmpty) return l10n.fieldRequired;
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 14),
-
-                // Password
-                TextFormField(
-                  controller: _passwordController,
-                  obscureText: _obscurePassword,
-                  decoration: InputDecoration(
-                    labelText: l10n.password,
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    suffixIcon: IconButton(
-                      icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility),
-                      onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      isAr ? 'انضم إلى دفعتك الأكاديمية' : 'Join Your Academic Cohort',
+                      style: TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.bold,
+                        color: colorScheme.primary,
+                      ),
                     ),
-                  ),
-                  validator: (val) {
-                    if (val == null || val.isEmpty) return l10n.fieldRequired;
-                    if (val.length < 6) return l10n.passwordTooShort;
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 14),
+                    const SizedBox(height: 6),
+                    Text(
+                      isAr
+                          ? 'أدخل بياناتك ورمز الانضمام المعتمد من الكلية أو المندوب'
+                          : 'Enter your academic details and cohort joining code',
+                      style: TextStyle(fontSize: 13, color: colorScheme.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 20),
 
-                // Student ID
-                TextFormField(
-                  controller: _studentIdController,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: '${l10n.studentId} (اختياري)',
-                    prefixIcon: const Icon(Icons.numbers),
-                  ),
-                ),
-                const SizedBox(height: 14),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // Full Name
+                            TextFormField(
+                              controller: _fullNameController,
+                              enabled: !isBusy,
+                              textInputAction: TextInputAction.next,
+                              decoration: InputDecoration(
+                                labelText: l10n.fullName,
+                                prefixIcon: const Icon(Icons.badge_outlined),
+                              ),
+                              validator: (val) {
+                                if (val == null || val.trim().isEmpty) return l10n.fieldRequired;
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 14),
 
-                // Cohort Joining Code
-                TextFormField(
-                  controller: _joiningCodeController,
-                  decoration: InputDecoration(
-                    labelText: l10n.cohortJoiningCode,
-                    helperText: 'الرمز الافتراضي للتجربة: UST-IT2023',
-                    prefixIcon: const Icon(Icons.vpn_key_outlined),
-                  ),
-                  validator: (val) {
-                    if (val == null || val.trim().isEmpty) return l10n.fieldRequired;
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 28),
+                            // Email
+                            TextFormField(
+                              controller: _emailController,
+                              enabled: !isBusy,
+                              keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.next,
+                              decoration: InputDecoration(
+                                labelText: isAr ? 'البريد الإلكتروني' : 'Email',
+                                prefixIcon: const Icon(Icons.email_outlined),
+                              ),
+                              validator: (val) {
+                                if (val == null || val.trim().isEmpty) return l10n.fieldRequired;
+                                if (!val.contains('@') || !val.contains('.')) return l10n.invalidEmail;
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 14),
 
-                // Register Button
-                ElevatedButton(
-                  onPressed: auth.status == AuthStatus.loading ? null : _submit,
-                  child: auth.status == AuthStatus.loading
-                      ? const SizedBox(
-                          height: 22,
-                          width: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
-                        )
-                      : Text(l10n.register),
-                ),
-                const SizedBox(height: 12),
+                            // Username
+                            TextFormField(
+                              controller: _usernameController,
+                              enabled: !isBusy,
+                              textInputAction: TextInputAction.next,
+                              decoration: InputDecoration(
+                                labelText: isAr ? 'اسم المستخدم' : 'Username',
+                                prefixIcon: const Icon(Icons.alternate_email),
+                              ),
+                              validator: (val) {
+                                if (val == null || val.trim().isEmpty) return l10n.fieldRequired;
+                                if (val.trim().length < 3 || val.contains(' ')) {
+                                  return isAr
+                                      ? '3 أحرف على الأقل بدون مسافات'
+                                      : 'At least 3 characters with no spaces';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 14),
 
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(l10n.hasAccount),
+                            // Password
+                            TextFormField(
+                              controller: _passwordController,
+                              enabled: !isBusy,
+                              obscureText: _obscurePassword,
+                              textInputAction: TextInputAction.next,
+                              decoration: InputDecoration(
+                                labelText: l10n.password,
+                                prefixIcon: const Icon(Icons.lock_outline),
+                                suffixIcon: IconButton(
+                                  icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility),
+                                  onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                                ),
+                              ),
+                              validator: (val) {
+                                if (val == null || val.isEmpty) return l10n.fieldRequired;
+                                if (val.length < 6) return l10n.passwordTooShort;
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 14),
+
+                            // Student ID
+                            TextFormField(
+                              controller: _studentIdController,
+                              enabled: !isBusy,
+                              keyboardType: TextInputType.text,
+                              textInputAction: TextInputAction.next,
+                              decoration: InputDecoration(
+                                labelText: isAr ? '${l10n.studentId} (اختياري)' : '${l10n.studentId} (Optional)',
+                                prefixIcon: const Icon(Icons.numbers),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+
+                            // Cohort Joining Code
+                            TextFormField(
+                              controller: _joiningCodeController,
+                              enabled: !isBusy,
+                              textCapitalization: TextCapitalization.characters,
+                              textInputAction: TextInputAction.done,
+                              onFieldSubmitted: (_) => _submit(),
+                              decoration: InputDecoration(
+                                labelText: l10n.cohortJoiningCode,
+                                prefixIcon: const Icon(Icons.vpn_key_outlined),
+                              ),
+                              validator: (val) {
+                                if (val == null || val.trim().isEmpty) return l10n.fieldRequired;
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 24),
+
+                            // Register Button
+                            ElevatedButton(
+                              onPressed: isBusy ? null : _submit,
+                              child: isBusy
+                                  ? const SizedBox(
+                                      height: 22,
+                                      width: 22,
+                                      child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                                    )
+                                  : Text(l10n.register),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    TextButton(
+                      onPressed: isBusy ? null : () => Navigator.pop(context),
+                      child: Text(l10n.hasAccount),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

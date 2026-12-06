@@ -299,7 +299,7 @@ abstract class AppLocalizations {
   /// No description provided for @cohortJoiningCode.
   ///
   /// In ar, this message translates to:
-  /// **'رمز الانضمام للدفعة (مثال: UST-IT2023)'**
+  /// **'رمز الانضمام للدفعة'**
   String get cohortJoiningCode;
 
   /// No description provided for @noAccount.

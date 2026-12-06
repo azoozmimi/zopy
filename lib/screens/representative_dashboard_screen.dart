@@ -6,6 +6,7 @@ import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/main_drawer.dart';
 import 'announcements_screen.dart';
+import 'assignment_detail_screen.dart';
 import 'create_assignment_screen.dart';
 
 class RepresentativeDashboardScreen extends StatefulWidget {
@@ -219,9 +220,20 @@ class _RepresentativeDashboardScreenState extends State<RepresentativeDashboardS
                         itemCount: _upcoming.length,
                         itemBuilder: (context, index) {
                           final item = _upcoming[index];
+                          final assignmentId = item['id'] as int?;
                           return Card(
                             margin: const EdgeInsets.only(bottom: 8),
                             child: ListTile(
+                              onTap: assignmentId == null
+                                  ? null
+                                  : () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => AssignmentDetailScreen(assignmentId: assignmentId),
+                                        ),
+                                      ).then((_) => _loadRepStats());
+                                    },
                               leading: const Icon(Icons.assignment, color: Color(0xFF1E56A0)),
                               title: Text(item['title'] as String? ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
                               subtitle: Text(item['courseName'] as String? ?? ''),

@@ -114,6 +114,7 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
                 if (courseProvider.courses.isNotEmpty)
                   DropdownButtonFormField<int?>(
                     value: assignmentProvider.selectedCourseId,
+                    isExpanded: true,
                     decoration: InputDecoration(
                       isDense: true,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -122,12 +123,15 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
                     items: [
                       DropdownMenuItem<int?>(
                         value: null,
-                        child: Text(l10n.allCourses),
+                        child: Text(l10n.allCourses, overflow: TextOverflow.ellipsis),
                       ),
                       ...courseProvider.courses.map(
                         (c) => DropdownMenuItem<int?>(
                           value: c.id,
-                          child: Text('${c.code} - ${c.localizedName(isAr ? 'ar' : 'en')}'),
+                          child: Text(
+                            '${c.code} - ${c.localizedName(isAr ? 'ar' : 'en')}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
                     ],
@@ -171,15 +175,35 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
               onRefresh: () => assignmentProvider.fetchAssignments(),
               child: assignmentProvider.isLoading
                   ? const Center(child: CircularProgressIndicator())
-                  : assignmentProvider.assignments.isEmpty
-                      ? EmptyStateWidget(
-                          icon: Icons.assignment_turned_in_outlined,
-                          title: 'لا توجد تكاليف مطابقة',
-                          subtitle: 'لم يتم العثور على تكاليف دراسية وفق التصفية الحالية.',
-                          buttonText: l10n.filterAll,
-                          onButtonPressed: () => assignmentProvider.setFilter('all'),
+                  : assignmentProvider.errorMessage != null && assignmentProvider.assignments.isEmpty
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          children: [
+                            EmptyStateWidget(
+                              icon: Icons.cloud_off_rounded,
+                              title: isAr ? 'تعذر تحميل التكاليف' : 'Failed to Load Assignments',
+                              subtitle: assignmentProvider.errorMessage,
+                              buttonText: l10n.retry,
+                              onButtonPressed: () => assignmentProvider.fetchAssignments(),
+                            ),
+                          ],
                         )
-                      : ListView.builder(
+                      : assignmentProvider.assignments.isEmpty
+                          ? ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              children: [
+                                EmptyStateWidget(
+                                  icon: Icons.assignment_turned_in_outlined,
+                                  title: isAr ? 'لا توجد تكاليف مطابقة' : 'No Matching Assignments',
+                                  subtitle: isAr
+                                      ? 'لم يتم العثور على تكاليف دراسية وفق التصفية الحالية.'
+                                      : 'No assignments match the active filter.',
+                                  buttonText: l10n.filterAll,
+                                  onButtonPressed: () => assignmentProvider.setFilter('all'),
+                                ),
+                              ],
+                            )
+                          : ListView.builder(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           itemCount: assignmentProvider.assignments.length,
                           itemBuilder: (context, index) {

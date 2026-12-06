@@ -115,11 +115,15 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                 const SizedBox(height: 6),
                                 Row(
                                   children: [
-                                    Icon(Icons.person_pin, size: 16, color: Colors.grey.shade600),
+                                    Icon(Icons.person_pin, size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                     const SizedBox(width: 6),
-                                    Text(
-                                      c.doctorName,
-                                      style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+                                    Expanded(
+                                      child: Text(
+                                        c.doctorName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                                      ),
                                     ),
                                   ],
                                 ),

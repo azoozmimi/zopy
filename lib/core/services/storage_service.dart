@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/user.dart';
+import '../config/api_config.dart';
 
 class StorageService {
   static const _storage = FlutterSecureStorage();
@@ -126,12 +127,25 @@ class StorageService {
   // Base URL
   static Future<void> saveBaseUrl(String url) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyBaseUrl, url);
+    await prefs.setString(_keyBaseUrl, ApiConfig.normalizeUrl(url));
   }
 
   static Future<String?> getBaseUrl() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_keyBaseUrl);
+    final saved = prefs.getString(_keyBaseUrl);
+    if (saved == null || saved.trim().isEmpty) return null;
+    // Ignore stale localhost/emulator URLs left over from dev builds
+    if (ApiConfig.isLocalDevUrl(saved)) {
+      await prefs.remove(_keyBaseUrl);
+      return null;
+    }
+    return saved;
+  }
+
+  static Future<void> resetBaseUrl() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_keyBaseUrl);
+    ApiConfig.resetToDefault();
   }
 
   // Notification Preferences (local cache for system reminder scheduling)

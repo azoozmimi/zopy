@@ -49,8 +49,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       },
     ];
 
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -87,16 +88,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         Container(
                           padding: const EdgeInsets.all(36),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary.withOpacity(0.08),
+                            color: colorScheme.primary.withValues(alpha: 0.1),
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
                             page['icon'] as IconData,
-                            size: 96,
-                            color: Theme.of(context).colorScheme.primary,
+                            size: 88,
+                            color: colorScheme.primary,
                           ),
                         ),
-                        const SizedBox(height: 48),
+                        const SizedBox(height: 40),
                         Text(
                           page['title'] as String,
                           textAlign: TextAlign.center,
@@ -106,13 +107,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             height: 1.3,
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 14),
                         Text(
                           page['desc'] as String,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 15,
-                            color: Colors.grey.shade600,
+                            color: colorScheme.onSurfaceVariant,
                             height: 1.5,
                           ),
                         ),
@@ -140,8 +141,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         height: 8,
                         decoration: BoxDecoration(
                           color: _currentPage == index
-                              ? Theme.of(context).colorScheme.primary
-                              : Colors.grey.shade300,
+                              ? colorScheme.primary
+                              : colorScheme.outlineVariant,
                           borderRadius: BorderRadius.circular(4),
                         ),
                       ),
@@ -151,7 +152,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   // Next or Start button
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(120, 48),
+                      minimumSize: const Size(124, 48),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                     onPressed: () {

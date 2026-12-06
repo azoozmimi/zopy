@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import '../core/config/api_config.dart';
 import '../core/constants/api_endpoints.dart';
 import '../core/services/api_service.dart';
 import '../core/services/notification_service.dart';
@@ -73,7 +74,7 @@ class AssignmentProvider extends ChangeNotifier {
         _errorMessage = 'فشل تحميل التكاليف';
       }
     } catch (e) {
-      _errorMessage = 'تعذر الاتصال بالخادم لجلب التكاليف';
+      _errorMessage = ApiErrorHelper.formatError(e);
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -166,6 +167,7 @@ class AssignmentProvider extends ChangeNotifier {
     bool allowReplacement = true,
     bool allowLateSubmission = false,
     DateTime? submissionStartUtc,
+    List<File>? attachments,
   }) async {
     try {
       final res = await ApiService.post(
@@ -188,6 +190,16 @@ class AssignmentProvider extends ChangeNotifier {
       );
 
       if (res.statusCode == 200) {
+        if (attachments != null && attachments.isNotEmpty && res.data is Map && res.data['id'] != null) {
+          final createdId = res.data['id'] as int;
+          for (final file in attachments) {
+            try {
+              await ApiService.uploadFile(ApiEndpoints.assignmentAttachments(createdId), file);
+            } catch (_) {
+              // Continue uploading remaining attachments
+            }
+          }
+        }
         await fetchAssignments();
         return true;
       }
@@ -263,12 +275,40 @@ class AssignmentProvider extends ChangeNotifier {
         return 'فشل تسليم الواجب / Submission failed';
       }
     } on DioException catch (dioErr) {
-      if (dioErr.response?.data is Map && dioErr.response?.data['message'] != null) {
-        return dioErr.response?.data['message'].toString();
-      }
-      return 'تعذر تسليم الملف: ${dioErr.message}';
+      return ApiErrorHelper.formatError(dioErr);
     } catch (e) {
-      return 'حدث خطأ أثناء رفع ملف التسليم: $e';
+      return 'حدث خطأ أثناء رفع ملف التسليم';
+    }
+  }
+
+  Future<AssignmentAttachment?> uploadAssignmentAttachment(int assignmentId, File file) async {
+    try {
+      final res = await ApiService.uploadFile(
+        ApiEndpoints.assignmentAttachments(assignmentId),
+        file,
+      );
+      if (res.statusCode == 200 && res.data is Map<String, dynamic>) {
+        await fetchAssignmentDetails(assignmentId);
+        return AssignmentAttachment.fromJson(res.data as Map<String, dynamic>);
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> deleteAssignmentAttachment(int assignmentId, int attachmentId) async {
+    try {
+      final res = await ApiService.delete(
+        ApiEndpoints.deleteAssignmentAttachment(assignmentId, attachmentId),
+      );
+      if (res.statusCode == 200) {
+        await fetchAssignmentDetails(assignmentId);
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false;
     }
   }
 

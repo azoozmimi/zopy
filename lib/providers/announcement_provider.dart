@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import '../core/config/api_config.dart';
 import '../core/constants/api_endpoints.dart';
 import '../core/services/api_service.dart';
 import '../models/announcement.dart';
@@ -31,8 +33,8 @@ class AnnouncementProvider extends ChangeNotifier {
       } else {
         _errorMessage = 'فشل تحميل الإعلانات';
       }
-    } catch (_) {
-      _errorMessage = 'تعذر الاتصال بالخادم لجلب الإعلانات';
+    } catch (e) {
+      _errorMessage = ApiErrorHelper.formatError(e);
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -44,6 +46,7 @@ class AnnouncementProvider extends ChangeNotifier {
     required String title,
     required String content,
     AnnouncementPriority priority = AnnouncementPriority.normal,
+    File? attachment,
   }) async {
     try {
       final res = await ApiService.post(
@@ -57,6 +60,17 @@ class AnnouncementProvider extends ChangeNotifier {
       );
 
       if (res.statusCode == 200) {
+        if (attachment != null && res.data is Map && res.data['id'] != null) {
+          final annId = res.data['id'] as int;
+          try {
+            await ApiService.uploadFile(
+              ApiEndpoints.announcementAttachments(annId),
+              attachment,
+            );
+          } catch (_) {
+            // Attachment upload failure should not discard the created announcement
+          }
+        }
         await fetchAnnouncements();
         return true;
       }

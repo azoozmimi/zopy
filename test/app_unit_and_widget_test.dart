@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:usitask/core/config/api_config.dart';
 import 'package:usitask/core/services/notification_service.dart';
 import 'package:usitask/core/services/storage_service.dart';
 import 'package:usitask/core/theme/app_theme.dart';
@@ -562,6 +564,67 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing);
       expect(auth.isAuthenticated, false);
       expect(find.byType(LoginScreen), findsOneWidget);
+    });
+
+    test('ApiConfig defaults to Cloudflare Tunnel URL and resolves proxy URLs', () {
+      ApiConfig.resetToDefault();
+      expect(
+        ApiConfig.baseUrl,
+        'https://extraordinary-frequencies-bare-easily.trycloudflare.com',
+      );
+      expect(ApiConfig.isLocalDevUrl(ApiConfig.baseUrl), false);
+      expect(
+        ApiConfig.resolveUrl('http://localhost:5000/api/files/download/assignment/abc.pdf'),
+        'https://extraordinary-frequencies-bare-easily.trycloudflare.com/api/files/download/assignment/abc.pdf',
+      );
+
+      final err530 = DioException(
+        requestOptions: RequestOptions(path: '/api/auth/login'),
+        response: Response(requestOptions: RequestOptions(path: '/api/auth/login'), statusCode: 530),
+        type: DioExceptionType.badResponse,
+      );
+      expect(ApiErrorHelper.formatError(err530), contains('تعذر الوصول إلى الخادم'));
+    });
+
+    testWidgets('LoginScreen contains no demo accounts or hardcoded passwords', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      const secureChannel = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        secureChannel,
+        (_) async => null,
+      );
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(secureChannel, null);
+      });
+
+      final auth = AuthProvider();
+      await auth.ensureAuthChecked();
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider(create: (_) => LocaleProvider()),
+            ChangeNotifierProvider.value(value: auth),
+          ],
+          child: const MaterialApp(
+            locale: Locale('ar'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: LoginScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('student@usitask.edu'), findsNothing);
+      expect(find.textContaining('StudentPassword123!'), findsNothing);
+      expect(find.textContaining('AdminPassword123!'), findsNothing);
+      expect(find.textContaining('Demo Accounts'), findsNothing);
     });
   });
 }

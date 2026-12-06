@@ -36,7 +36,7 @@
   "confirmPassword": "Confirm Password",
   "fullName": "Full Name",
   "studentId": "Student ID",
-  "cohortJoiningCode": "Cohort Joining Code (e.g. UST-IT2023)",
+  "cohortJoiningCode": "Cohort Joining Code",
   "noAccount": "Don't have an account? Register now",
   "hasAccount": "Already have an account? Sign In",
   "fieldRequired": "This field is required",

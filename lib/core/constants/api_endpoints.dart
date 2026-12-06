@@ -1,18 +1,19 @@
-import 'dart:io';
+import '../config/api_config.dart';
 
 class ApiEndpoints {
-  // Default development URL: 10.0.2.2 for Android emulator, localhost for Windows/web
-  static String defaultBaseUrl = Platform.isAndroid ? 'http://10.0.2.2:5000' : 'http://localhost:5000';
+  static String get defaultBaseUrl => ApiConfig.defaultBaseUrl;
+  static String get baseUrl => ApiConfig.baseUrl;
 
-  static String baseUrl = defaultBaseUrl;
+  static void setBaseUrl(String url) => ApiConfig.setBaseUrl(url);
+  static void resetToDefault() => ApiConfig.resetToDefault();
 
-  static void setBaseUrl(String url) {
-    baseUrl = url.endsWith('/') ? url.substring(0, url.length - 1) : url;
-  }
+  // Health
+  static String get health => '$baseUrl/api/health';
 
   // Auth
   static String get login => '$baseUrl/api/auth/login';
   static String get register => '$baseUrl/api/auth/register';
+  static String get logout => '$baseUrl/api/auth/logout';
   static String get refreshToken => '$baseUrl/api/auth/refresh-token';
   static String get profile => '$baseUrl/api/auth/profile';
   static String get changePassword => '$baseUrl/api/auth/change-password';
@@ -27,14 +28,16 @@ class ApiEndpoints {
   static String assignmentStatus(int id) => '$baseUrl/api/assignments/$id/status';
   static String cancelAssignment(int id) => '$baseUrl/api/assignments/$id/cancel';
   static String assignmentAttachments(int id) => '$baseUrl/api/assignments/$id/attachments';
-  static String deleteAssignmentAttachment(int id, int attachmentId) => '$baseUrl/api/assignments/$id/attachments/$attachmentId';
+  static String deleteAssignmentAttachment(int id, int attachmentId) =>
+      '$baseUrl/api/assignments/$id/attachments/$attachmentId';
 
   // Submissions
   static String submitAssignment(int id) => '$baseUrl/api/assignments/$id/submit';
   static String mySubmission(int id) => '$baseUrl/api/assignments/$id/my-submission';
   static String assignmentSubmissions(int id) => '$baseUrl/api/assignments/$id/submissions';
   static String downloadSubmissionsZip(int id) => '$baseUrl/api/assignments/$id/submissions/download-zip';
-  static String downloadSubmission(int assignmentId, int subId) => '$baseUrl/api/assignments/$assignmentId/submissions/$subId/download';
+  static String downloadSubmission(int assignmentId, int subId) =>
+      '$baseUrl/api/assignments/$assignmentId/submissions/$subId/download';
 
   // Announcements
   static String get announcements => '$baseUrl/api/announcements';
@@ -57,6 +60,7 @@ class ApiEndpoints {
   static String get calendar => '$baseUrl/api/calendar';
 
   // Admin
+  static String get adminStats => '$baseUrl/api/admin/stats';
   static String get adminUsers => '$baseUrl/api/admin/users';
   static String assignUserRole(int id) => '$baseUrl/api/admin/users/$id/role';
   static String updateUserStatus(int id) => '$baseUrl/api/admin/users/$id/status';

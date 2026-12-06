@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import '../core/config/api_config.dart';
 import '../core/constants/api_endpoints.dart';
 import '../core/services/api_service.dart';
 import '../core/services/storage_service.dart';
@@ -119,7 +120,7 @@ class AuthProvider extends ChangeNotifier {
         return false;
       }
     } on DioException catch (e) {
-      _errorMessage = e.response?.data?['message'] ?? 'خطأ في الاتصال بالخادم. تأكد من تشغيل الـ Backend';
+      _errorMessage = ApiErrorHelper.formatError(e);
       _status = AuthStatus.unauthenticated;
       notifyListeners();
       return false;
@@ -175,7 +176,7 @@ class AuthProvider extends ChangeNotifier {
         return false;
       }
     } on DioException catch (e) {
-      _errorMessage = e.response?.data?['message'] ?? 'خطأ في التسجيل. تأكد من صحة رمز الانضمام';
+      _errorMessage = ApiErrorHelper.formatError(e);
       _status = AuthStatus.unauthenticated;
       notifyListeners();
       return false;
@@ -189,6 +190,18 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> logout() async {
     try {
+      final refreshToken = await StorageService.getRefreshToken();
+      if (refreshToken != null && refreshToken.isNotEmpty) {
+        await ApiService.post(
+          ApiEndpoints.logout,
+          data: {'refreshToken': refreshToken},
+        ).timeout(const Duration(seconds: 3));
+      }
+    } catch (_) {
+      // Offline or unreachable server should not block local logout
+    }
+
+    try {
       await StorageService.clearTokens();
       await StorageService.clearUser();
     } catch (_) {
@@ -199,6 +212,30 @@ class AuthProvider extends ChangeNotifier {
       _status = AuthStatus.unauthenticated;
       _authCheckFuture = Future.value();
       notifyListeners();
+    }
+  }
+
+  Future<bool> updateProfile({required String fullName, String? studentId}) async {
+    try {
+      final res = await ApiService.put(
+        ApiEndpoints.profile,
+        data: {
+          'fullName': fullName.trim(),
+          'studentId': studentId?.trim().isEmpty == true ? null : studentId?.trim(),
+        },
+      );
+      if (res.statusCode == 200) {
+        final profileRes = await ApiService.get(ApiEndpoints.profile);
+        if (profileRes.statusCode == 200) {
+          _user = User.fromJson(profileRes.data);
+          await StorageService.saveUser(_user!);
+          notifyListeners();
+        }
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false;
     }
   }
 

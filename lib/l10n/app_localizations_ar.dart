@@ -111,7 +111,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get studentId => 'الرقم الجامعي';
 
   @override
-  String get cohortJoiningCode => 'رمز الانضمام للدفعة (مثال: UST-IT2023)';
+  String get cohortJoiningCode => 'رمز الانضمام للدفعة';
 
   @override
   String get noAccount => 'ليس لديك حساب؟ سجل الآن';

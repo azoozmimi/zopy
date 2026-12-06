@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../core/constants/api_endpoints.dart';
 import '../core/services/api_service.dart';
+import '../core/utils/app_feedback.dart';
 import '../l10n/app_localizations.dart';
 import '../models/assignment.dart';
 import '../providers/assignment_provider.dart';
@@ -40,6 +41,7 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
   bool _isDownloadingZip = false;
 
   String _submissionsFilter = 'all'; // all, submitted, late
+  bool _isUploadingAttachment = false;
 
   @override
   void initState() {
@@ -239,6 +241,66 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
           SnackBar(content: Text('حدث خطأ أثناء تحميل الحزمة: $e'), backgroundColor: Colors.red),
         );
       }
+    }
+  }
+
+  // --- Representative: Upload Attachment to Assignment ---
+  Future<void> _uploadAssignmentAttachment() async {
+    if (_assignment == null || _isUploadingAttachment) return;
+    try {
+      final result = await FilePicker.pickFiles();
+      if (result == null || result.files.single.path == null) return;
+      final file = File(result.files.single.path!);
+
+      setState(() => _isUploadingAttachment = true);
+      final uploaded = await context.read<AssignmentProvider>().uploadAssignmentAttachment(
+            _assignment!.id,
+            file,
+          );
+      if (!mounted) return;
+      setState(() => _isUploadingAttachment = false);
+
+      if (uploaded != null) {
+        AppFeedback.showSuccess(context, 'تم رفع المرفق بنجاح');
+        await _loadDetails();
+      } else {
+        AppFeedback.showError(context, 'تعذر رفع المرفق (تأكد من النوع والحجم < 25MB)');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isUploadingAttachment = false);
+        AppFeedback.showError(context, 'تعذر رفع المرفق');
+      }
+    }
+  }
+
+  Future<void> _deleteAssignmentAttachment(int attachmentId, String fileName) async {
+    if (_assignment == null) return;
+    final l10n = AppLocalizations.of(context)!;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.delete),
+        content: Text('هل تريد حذف المرفق "$fileName"؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.cancel)),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.delete),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+
+    final ok = await context.read<AssignmentProvider>().deleteAssignmentAttachment(_assignment!.id, attachmentId);
+    if (!mounted) return;
+    if (ok) {
+      AppFeedback.showSuccess(context, 'تم حذف المرفق');
+      await _loadDetails();
+    } else {
+      AppFeedback.showError(context, 'تعذر حذف المرفق');
     }
   }
 
@@ -609,11 +671,26 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            '${l10n.attachments} (${a.attachments.length})',
-                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                          Expanded(
+                            child: Text(
+                              '${l10n.attachments} (${a.attachments.length})',
+                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                            ),
                           ),
-                          const Icon(Icons.attach_file, size: 20),
+                          if (isRepOrAdmin && !a.isCancelled)
+                            _isUploadingAttachment
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : TextButton.icon(
+                                    onPressed: _uploadAssignmentAttachment,
+                                    icon: const Icon(Icons.upload_file, size: 18),
+                                    label: Text(isAr ? 'إرفاق ملف' : 'Add File', style: const TextStyle(fontSize: 12)),
+                                  )
+                          else
+                            const Icon(Icons.attach_file, size: 20),
                         ],
                       ),
                       const SizedBox(height: 12),
@@ -622,7 +699,7 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           child: Text(
                             l10n.noAttachments,
-                            style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
                           ),
                         )
                       else
@@ -641,15 +718,21 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                               leading: Container(
                                 padding: const EdgeInsets.all(8),
                                 decoration: BoxDecoration(
-                                  color: Colors.blue.shade50,
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
-                                child: const Icon(Icons.insert_drive_file, color: Colors.blue),
+                                child: Icon(Icons.insert_drive_file, color: Theme.of(context).colorScheme.primary),
                               ),
                               title: Text(att.fileName, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                              subtitle: Text('$sizeMb MB', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-                              trailing: isDownloading
-                                  ? SizedBox(
+                              subtitle: Text(
+                                '$sizeMb MB',
+                                style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                              ),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (isDownloading)
+                                    SizedBox(
                                       width: 24,
                                       height: 24,
                                       child: CircularProgressIndicator(
@@ -657,10 +740,18 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                                         strokeWidth: 2,
                                       ),
                                     )
-                                  : IconButton(
-                                      icon: const Icon(Icons.download, color: Color(0xFF1E56A0)),
+                                  else
+                                    IconButton(
+                                      icon: Icon(Icons.download, color: Theme.of(context).colorScheme.primary),
                                       onPressed: () => _downloadFile(att.downloadUrl, att.fileName),
                                     ),
+                                  if (isRepOrAdmin && !a.isCancelled)
+                                    IconButton(
+                                      icon: const Icon(Icons.delete_outline, color: Colors.red),
+                                      onPressed: () => _deleteAssignmentAttachment(att.id, att.fileName),
+                                    ),
+                                ],
+                              ),
                             );
                           },
                         ),
@@ -1047,14 +1138,16 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Filter Chips (All, Submitted, Late)
-              Row(
+              // Filter Chips (All, Submitted, Late) - Wrap prevents overflow on small screens
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
                     '${l10n.submissionsList}:',
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
-                  const SizedBox(width: 10),
                   ChoiceChip(
                     label: Text(isAr ? 'الكل (${stats.submissions.length})' : 'All (${stats.submissions.length})'),
                     selected: _submissionsFilter == 'all',
@@ -1065,7 +1158,6 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                       }
                     },
                   ),
-                  const SizedBox(width: 6),
                   ChoiceChip(
                     label: Text(isAr ? 'في الموعد' : 'On Time'),
                     selected: _submissionsFilter == 'submitted',
@@ -1076,7 +1168,6 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                       }
                     },
                   ),
-                  const SizedBox(width: 6),
                   ChoiceChip(
                     label: Text(isAr ? 'متأخر' : 'Late'),
                     selected: _submissionsFilter == 'late',

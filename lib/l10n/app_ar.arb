@@ -36,7 +36,7 @@
   "confirmPassword": "تأكيد كلمة المرور",
   "fullName": "الاسم الرباعي",
   "studentId": "الرقم الجامعي",
-  "cohortJoiningCode": "رمز الانضمام للدفعة (مثال: UST-IT2023)",
+  "cohortJoiningCode": "رمز الانضمام للدفعة",
   "noAccount": "ليس لديك حساب؟ سجل الآن",
   "hasAccount": "لديك حساب بالفعل؟ تسجيل الدخول",
   "fieldRequired": "هذا الحقل مطلوب",

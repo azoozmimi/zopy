@@ -2,13 +2,15 @@ import 'dart:async';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
+import '../config/api_config.dart';
 import '../constants/api_endpoints.dart';
 import 'storage_service.dart';
 
 class ApiService {
   static final Dio _dio = Dio(BaseOptions(
-    connectTimeout: const Duration(seconds: 15),
-    receiveTimeout: const Duration(seconds: 20),
+    connectTimeout: ApiConfig.connectTimeout,
+    receiveTimeout: ApiConfig.receiveTimeout,
+    sendTimeout: ApiConfig.sendTimeout,
     headers: {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
@@ -30,8 +32,8 @@ class ApiService {
       }
 
       final refreshResponse = await Dio(BaseOptions(
-        connectTimeout: const Duration(seconds: 15),
-        receiveTimeout: const Duration(seconds: 20),
+        connectTimeout: ApiConfig.connectTimeout,
+        receiveTimeout: ApiConfig.receiveTimeout,
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
@@ -44,7 +46,10 @@ class ApiService {
       if (refreshResponse.statusCode == 200) {
         final newToken = refreshResponse.data['token'] as String?;
         final newRefreshToken = refreshResponse.data['refreshToken'] as String?;
-        if (newToken != null && newToken.isNotEmpty && newRefreshToken != null && newRefreshToken.isNotEmpty) {
+        if (newToken != null &&
+            newToken.isNotEmpty &&
+            newRefreshToken != null &&
+            newRefreshToken.isNotEmpty) {
           await StorageService.saveTokens(token: newToken, refreshToken: newRefreshToken);
           _refreshCompleter!.complete(newToken);
           return newToken;
@@ -53,7 +58,6 @@ class ApiService {
       _refreshCompleter!.complete(null);
       return null;
     } on DioException catch (e) {
-      // Only clear session if the server explicitly rejected the refresh token (401/403)
       final status = e.response?.statusCode;
       if (status == 401 || status == 403) {
         await StorageService.clearTokens();
@@ -68,6 +72,19 @@ class ApiService {
     }
   }
 
+  static bool _shouldRetryTransient(DioException error) {
+    if (error.requestOptions.method.toUpperCase() != 'GET') return false;
+    if (error.requestOptions.extra['retried'] == true) return false;
+    final status = error.response?.statusCode;
+    return error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.receiveTimeout ||
+        error.type == DioExceptionType.connectionError ||
+        status == 502 ||
+        status == 503 ||
+        status == 504 ||
+        status == 530;
+  }
+
   static void initialize() {
     _dio.interceptors.clear();
     _dio.interceptors.add(InterceptorsWrapper(
@@ -79,6 +96,28 @@ class ApiService {
         return handler.next(options);
       },
       onError: (DioException error, handler) async {
+        // Retry transient GET errors once (handles brief Cloudflare Tunnel hiccups)
+        if (_shouldRetryTransient(error)) {
+          await Future.delayed(const Duration(milliseconds: 600));
+          try {
+            final opts = Options(
+              method: error.requestOptions.method,
+              headers: error.requestOptions.headers,
+              responseType: error.requestOptions.responseType,
+              extra: {...error.requestOptions.extra, 'retried': true},
+            );
+            final retryRes = await _dio.request(
+              error.requestOptions.path,
+              options: opts,
+              data: error.requestOptions.data,
+              queryParameters: error.requestOptions.queryParameters,
+            );
+            return handler.resolve(retryRes);
+          } catch (_) {
+            // Fall through to normal error handling
+          }
+        }
+
         final path = error.requestOptions.path;
         final isAuthEndpoint = path.contains('/api/auth/login') ||
             path.contains('/api/auth/register') ||
@@ -94,6 +133,7 @@ class ApiService {
                   ...error.requestOptions.headers,
                   'Authorization': 'Bearer $newToken',
                 },
+                responseType: error.requestOptions.responseType,
               );
               final cloneReq = await _dio.request(
                 error.requestOptions.path,
@@ -113,6 +153,28 @@ class ApiService {
   }
 
   static Dio get client => _dio;
+
+  /// Checks whether the given (or currently configured) server URL is reachable.
+  static Future<({bool ok, String message})> checkServerHealth([String? customUrl]) async {
+    final targetBase = customUrl != null ? ApiConfig.normalizeUrl(customUrl) : ApiConfig.baseUrl;
+    if (!ApiConfig.isValidHttpUrl(targetBase)) {
+      return (ok: false, message: 'صيغة الرابط غير صحيحة. يجب أن يبدأ بـ https:// أو http://');
+    }
+    try {
+      final res = await Dio(BaseOptions(
+        connectTimeout: const Duration(seconds: 7),
+        receiveTimeout: const Duration(seconds: 7),
+      )).get('$targetBase/api/health');
+      if (res.statusCode == 200) {
+        return (ok: true, message: 'تم الاتصال بالخادم بنجاح!');
+      }
+      return (ok: false, message: 'استجاب الخادم برمز غير متوقع (${res.statusCode}).');
+    } on DioException catch (e) {
+      return (ok: false, message: ApiErrorHelper.formatError(e));
+    } catch (_) {
+      return (ok: false, message: 'تعذر التحقق من الاتصال بالخادم.');
+    }
+  }
 
   // GET
   static Future<Response> get(String url, {Map<String, dynamic>? queryParameters}) async {
@@ -135,11 +197,17 @@ class ApiService {
   }
 
   // Download Attachment
-  static Future<File?> downloadFile(String url, String fileName, {Function(int received, int total)? onProgress}) async {
+  static Future<File?> downloadFile(
+    String url,
+    String fileName, {
+    Function(int received, int total)? onProgress,
+  }) async {
     try {
       final dir = await getApplicationDocumentsDirectory();
-      final savePath = '${dir.path}/$fileName';
+      final safeName = fileName.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+      final savePath = '${dir.path}/$safeName';
 
+      final resolvedUrl = ApiConfig.resolveUrl(url);
       final token = await StorageService.getToken();
       final options = Options(
         headers: token != null ? {'Authorization': 'Bearer $token'} : null,
@@ -147,7 +215,7 @@ class ApiService {
       );
 
       final response = await _dio.get(
-        url,
+        resolvedUrl,
         options: options,
         onReceiveProgress: onProgress,
       );
@@ -155,7 +223,7 @@ class ApiService {
       final file = File(savePath);
       await file.writeAsBytes(response.data as List<int>);
       return file;
-    } catch (e) {
+    } catch (_) {
       return null;
     }
   }

@@ -17,6 +17,7 @@ class AssignmentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
     final isAr = Localizations.localeOf(context).languageCode == 'ar';
     final courseName = isAr ? assignment.courseNameAr : assignment.courseNameEn;
 
@@ -24,28 +25,33 @@ class AssignmentCard extends StatelessWidget {
     final isSubmissionLate = assignment.isSubmissionLate;
 
     final statusColor = isSubmitted
-        ? (isSubmissionLate ? Colors.orange : Colors.green)
+        ? (isSubmissionLate ? Colors.orange.shade700 : Colors.green.shade700)
         : (assignment.userStatus == AssignmentStatusType.completed
-            ? Colors.green
-            : (assignment.userStatus == AssignmentStatusType.inProgress ? Colors.orange : Colors.grey));
+            ? Colors.green.shade700
+            : (assignment.userStatus == AssignmentStatusType.inProgress
+                ? Colors.orange.shade700
+                : colorScheme.onSurfaceVariant));
 
     final statusText = isSubmitted
         ? (isSubmissionLate ? l10n.submittedLate : l10n.submittedOnTime)
         : (assignment.userStatus == AssignmentStatusType.completed
             ? l10n.statusCompleted
-            : (assignment.userStatus == AssignmentStatusType.inProgress ? l10n.statusInProgress : l10n.statusNotStarted));
+            : (assignment.userStatus == AssignmentStatusType.inProgress
+                ? l10n.statusInProgress
+                : l10n.statusNotStarted));
 
     final dateFormat = DateFormat('yyyy-MM-dd • hh:mm a');
 
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      elevation: 1.5,
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
           color: assignment.isCancelled
-              ? Colors.red.shade200
-              : (assignment.isOverdue ? Colors.red.shade100 : Colors.grey.shade200),
+              ? Colors.red.withValues(alpha: 0.45)
+              : (assignment.isOverdue
+                  ? Colors.red.withValues(alpha: 0.35)
+                  : Theme.of(context).dividerTheme.color ?? colorScheme.outlineVariant),
           width: 1,
         ),
       ),
@@ -57,41 +63,50 @@ class AssignmentCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Course Chip and Urgency
+              // Course Chip and Countdown / Cancelled Badge
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      '${assignment.courseCode} • $courseName',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.primary,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: colorScheme.primary.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '${assignment.courseCode} • $courseName',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: colorScheme.primary,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   if (assignment.isCancelled)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: Colors.red.shade100,
+                        color: Colors.red.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         l10n.cancel,
-                        style: TextStyle(color: Colors.red.shade900, fontSize: 11, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          color: Colors.red.shade700,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     )
                   else
                     CountdownTimerWidget(
                       deadlineUtc: assignment.deadlineUtc,
-                      isCompleted: assignment.userStatus == AssignmentStatusType.completed,
+                      isCompleted: assignment.isCompleted || assignment.isSubmitted,
                     ),
                 ],
               ),
@@ -112,7 +127,7 @@ class AssignmentCard extends StatelessWidget {
                   assignment.description,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                  style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13),
                 ),
               ],
               const SizedBox(height: 14),
@@ -124,23 +139,32 @@ class AssignmentCard extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Icon(Icons.calendar_today_outlined, size: 14, color: Colors.grey.shade600),
-                      const SizedBox(width: 4),
-                      Text(
-                        dateFormat.format(assignment.deadlineUtc.toLocal()),
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
-                      ),
-                    ],
+                  Flexible(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.calendar_today_outlined, size: 14, color: colorScheme.onSurfaceVariant),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            dateFormat.format(assignment.deadlineUtc.toLocal()),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.12),
+                      color: statusColor.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         CircleAvatar(radius: 3.5, backgroundColor: statusColor),
                         const SizedBox(width: 5),

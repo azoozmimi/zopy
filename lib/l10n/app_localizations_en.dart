@@ -112,7 +112,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studentId => 'Student ID';
 
   @override
-  String get cohortJoiningCode => 'Cohort Joining Code (e.g. UST-IT2023)';
+  String get cohortJoiningCode => 'Cohort Joining Code';
 
   @override
   String get noAccount => 'Don\'t have an account? Register now';
