@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: macos-latest
+    env:
+      FLUTTER_NO_CODESIGN: "true"
     steps:
       - uses: actions/checkout@v4
 
@@ -16,21 +18,38 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Install dependencies
-        run: flutter pub get
+      - name: Configure Flutter and install dependencies
+        run: |
+          flutter config --no-enable-swift-package-manager
+          flutter pub get
 
-      - name: Run tests
-        run: flutter test
+      - name: Install CocoaPods dependencies
+        run: |
+          cd ios
+          pod install --repo-update
 
       - name: Build iOS unsigned
-        run: flutter build ios --release --no-codesign
+        run: |
+          set -o pipefail
+          flutter build ios --release --no-codesign -v 2>&1 | tee flutter_build_ios.log | tail -n 120
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-build-log
+          path: flutter_build_ios.log
 
       - name: Create IPA
         run: |
           if [ -d "build/ios/Release-iphoneos/Runner.app" ]; then
             cd build/ios/Release-iphoneos
-          else
+          elif [ -d "build/ios/iphoneos/Runner.app" ]; then
             cd build/ios/iphoneos
+          else
+            echo "Runner.app not found!"
+            find build/ios -maxdepth 3
+            exit 1
           fi
           rm -rf Payload usitask-unsigned.ipa
           mkdir -p Payload

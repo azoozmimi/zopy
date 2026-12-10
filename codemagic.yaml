@@ -6,25 +6,43 @@ workflows:
       flutter: stable
       xcode: latest
       cocoapods: default
+      vars:
+        FLUTTER_NO_CODESIGN: "true"
     scripts:
-      - name: Flutter pub get
-        script: flutter pub get
-      - name: Pod install
+      - name: Configure Flutter and get packages
         script: |
-          find . -name "Podfile" -execdir pod install \;
+          flutter config --no-enable-swift-package-manager
+          flutter pub get
+
+      - name: Install CocoaPods dependencies
+        script: |
+          cd ios
+          pod install --repo-update
+
       - name: Build iOS no-codesign
-        script: flutter build ios --release --no-codesign
+        script: |
+          set -o pipefail
+          flutter build ios --release --no-codesign -v 2>&1 | tee flutter_build_ios.log | tail -n 120
+
       - name: Package IPA
         script: |
           if [ -d "build/ios/Release-iphoneos/Runner.app" ]; then
             cd build/ios/Release-iphoneos
-          else
+          elif [ -d "build/ios/iphoneos/Runner.app" ]; then
             cd build/ios/iphoneos
+          else
+            echo "Runner.app not found!"
+            find build/ios -maxdepth 3
+            exit 1
           fi
           rm -rf Payload usitask-unsigned.ipa
           mkdir -p Payload
           cp -R Runner.app Payload/
           zip -ry usitask-unsigned.ipa Payload/
+          ls -lh usitask-unsigned.ipa
+
     artifacts:
       - build/ios/Release-iphoneos/usitask-unsigned.ipa
+      - build/ios/iphoneos/usitask-unsigned.ipa
       - build/ios/**/*.app
+      - flutter_build_ios.log
