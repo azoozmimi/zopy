@@ -5,7 +5,7 @@ import '../providers/assignment_provider.dart';
 import '../providers/course_provider.dart';
 import '../widgets/empty_state_widget.dart';
 import '../widgets/main_drawer.dart';
-import 'assignments_screen.dart';
+import '../core/design/design_system.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -47,88 +47,87 @@ class _CoursesScreenState extends State<CoursesScreen> {
         child: courseProvider.isLoading
             ? const Center(child: CircularProgressIndicator())
             : courseProvider.courses.isEmpty
-                ? EmptyStateWidget(
+                ? EmptyStateWidget.emptyState(
                     icon: Icons.school_outlined,
-                    title: 'لا توجد مقررات دراسية',
-                    subtitle: 'لم يتم تسجيل أي مقررات لهذه الدفعة الأكاديمية بعد.',
+                    title: isAr ? 'لا توجد مقررات دراسية' : 'No Academic Courses',
+                    subtitle: isAr
+                        ? 'لم يتم تسجيل أي مقررات لهذه الدفعة الأكاديمية بعد.'
+                        : 'No academic courses registered for this academic batch yet.',
+                    buttonText: isAr ? 'موافق' : 'OK',
+                    onButtonPressed: () {},
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(AppSpacing.md),
                     itemCount: courseProvider.courses.length,
                     itemBuilder: (context, index) {
                       final c = courseProvider.courses[index];
                       final courseAssignments = assignmentProvider.assignments.where((a) => a.courseId == c.id).toList();
 
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(16),
-                          onTap: () {
-                            // Filter assignments by this course
-                            context.read<AssignmentProvider>().setCourseFilter(c.id);
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const AssignmentsScreen()),
-                            );
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF1E56A0).withOpacity(0.1),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        c.code,
-                                        style: const TextStyle(
-                                          color: Color(0xFF1E56A0),
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                        ),
+                      return AppCard(
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primaryLight,
+                                      borderRadius: BorderRadiusRadiusRadius(AppBorderRadius.small),
+                                    ),
+                                    child: Text(
+                                      c.code,
+                                      style: AppTypography.titleSmall.copyWith(
+                                        color: AppColors.primaryDark,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12,
                                       ),
                                     ),
-                                    const Spacer(),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: Colors.blue.shade50,
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        '${courseAssignments.length} تكاليف',
-                                        style: TextStyle(fontSize: 11, color: Colors.blue.shade800, fontWeight: FontWeight.bold),
+                                  ),
+                                  const Spacer(),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+                                    decoration: BoxDecoration(
+                                      color: Colors.blue.shade50,
+                                      borderRadius: BorderRadiusRadiusRadius(AppBorderRadius.small),
+                                    ),
+                                    child: Text(
+                                      '${courseAssignments.length} Assignments',
+                                      style: AppTypography.labelMedium.copyWith(
+                                        color: Colors.blue.shade800,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
                                       ),
                                     ),
-                                  ],
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                              Text(
+                                c.localizedName(isAr ? 'ar' : 'en'),
+                                style: AppTypography.titleMedium.copyWith(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
                                 ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  c.localizedName(isAr ? 'ar' : 'en'),
-                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                                ),
-                                const SizedBox(height: 6),
-                                Row(
-                                  children: [
-                                    Icon(Icons.person_pin, size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                                    const SizedBox(width: 6),
-                                    Expanded(
-                                      child: Text(
-                                        c.doctorName,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                                      ),
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                              Row(
+                                children: [
+                                  Icon(Icons.person_pin, size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                                  const SizedBox(width: AppSpacing.xs),
+                                  Expanded(
+                                    child: Text(
+                                      c.doctorName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                     ),
-                                  ],
-                                ),
-                              ],
-                            ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
                       );

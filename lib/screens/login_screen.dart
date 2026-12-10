@@ -7,6 +7,7 @@ import '../providers/locale_provider.dart';
 import '../widgets/server_config_dialog.dart';
 import 'home_screen.dart';
 import 'register_screen.dart';
+import '../core/design/design_system.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -86,7 +87,7 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.md),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Form(
@@ -97,13 +98,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     // Academic Brand Header
                     Center(
                       child: Container(
-                        padding: const EdgeInsets.all(20),
+                        padding: const EdgeInsets.all(AppSpacing.md),
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: [
-                              colorScheme.primary.withValues(alpha: 0.16),
-                              colorScheme.primary.withValues(alpha: 0.06),
-                            ],
+              colorScheme.primary.withValues(alpha: 0.16),
+              colorScheme.primary.withValues(alpha: 0.06),
+            ],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
@@ -116,7 +117,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.md),
                     const Center(
                       child: Text(
                         'usitask',
@@ -139,82 +140,74 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 32),
+                    const SizedBox(height: AppSpacing.lg),
 
                     // Login Form Card
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              l10n.login,
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
+                    AppCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            l10n.login,
+                            style: AppTypography.titleLarge.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+
+                          // Identifier Field
+                          TextFormField(
+                            controller: _identifierController,
+                            enabled: !isBusy,
+                            keyboardType: TextInputType.emailAddress,
+                            textInputAction: TextInputAction.next,
+                            onFieldSubmitted: (_) => _passwordFocusNode.requestFocus(),
+                            decoration: InputDecoration(
+                              labelText: l10n.emailOrUsername,
+                              prefixIcon: const Icon(Icons.person_outline),
+                            ),
+                            validator: (val) {
+                              if (val == null || val.trim().isEmpty) return l10n.fieldRequired;
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+
+                          // Password Field
+                          TextFormField(
+                            controller: _passwordController,
+                            focusNode: _passwordFocusNode,
+                            enabled: !isBusy,
+                            obscureText: _obscurePassword,
+                            textInputAction: TextInputAction.done,
+                            onFieldSubmitted: (_) => _submit(),
+                            decoration: InputDecoration(
+                              labelText: l10n.password,
+                              prefixIcon: const Icon(Icons.lock_outside),
+                              suffixIcon: IconButton(
+                                icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility),
+                                onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                               ),
                             ),
-                            const SizedBox(height: 18),
+                            validator: (val) {
+                              if (val == null || val.isEmpty) return l10n.fieldRequired;
+                              if (val.length < 6) return l10n.passwordTooShort;
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
 
-                            // Identifier Field
-                            TextFormField(
-                              controller: _identifierController,
-                              enabled: !isBusy,
-                              keyboardType: TextInputType.emailAddress,
-                              textInputAction: TextInputAction.next,
-                              onFieldSubmitted: (_) => _passwordFocusNode.requestFocus(),
-                              decoration: InputDecoration(
-                                labelText: l10n.emailOrUsername,
-                                prefixIcon: const Icon(Icons.person_outline),
-                              ),
-                              validator: (val) {
-                                if (val == null || val.trim().isEmpty) return l10n.fieldRequired;
-                                return null;
-                              },
-                            ),
-                            const SizedBox(height: 16),
-
-                            // Password Field
-                            TextFormField(
-                              controller: _passwordController,
-                              focusNode: _passwordFocusNode,
-                              enabled: !isBusy,
-                              obscureText: _obscurePassword,
-                              textInputAction: TextInputAction.done,
-                              onFieldSubmitted: (_) => _submit(),
-                              decoration: InputDecoration(
-                                labelText: l10n.password,
-                                prefixIcon: const Icon(Icons.lock_outline),
-                                suffixIcon: IconButton(
-                                  icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility),
-                                  onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                                ),
-                              ),
-                              validator: (val) {
-                                if (val == null || val.isEmpty) return l10n.fieldRequired;
-                                if (val.length < 6) return l10n.passwordTooShort;
-                                return null;
-                              },
-                            ),
-                            const SizedBox(height: 24),
-
-                            // Submit Button
-                            ElevatedButton(
-                              onPressed: isBusy ? null : _submit,
-                              child: isBusy
-                                  ? const SizedBox(
-                                      height: 22,
-                                      width: 22,
-                                      child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
-                                    )
-                                  : Text(l10n.login),
-                            ),
-                          ],
-                        ),
+                          // Submit Button
+                          AppElevatedButton(
+                            text: l10n.login,
+                            onPressed: isBusy ? null : _submit,
+                            enabled: !isBusy,
+                            icon: null,
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.md),
 
                     // Register Link
                     TextButton(
