@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/config/api_config.dart';
 import '../core/constants/api_endpoints.dart';
+import '../core/design/design_system.dart';
 import '../core/services/api_service.dart';
 import '../core/services/notification_service.dart';
 import '../l10n/app_localizations.dart';
@@ -20,7 +21,6 @@ import 'calendar_screen.dart';
 import 'courses_screen.dart';
 import 'files_screen.dart';
 import 'notifications_screen.dart';
-import '../core/design/design_system.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -91,14 +91,15 @@ class _HomeScreenState extends State<HomeScreen> {
     final l10n = AppLocalizations.of(context)!;
     final auth = context.watch<AuthProvider>();
     final notifProvider = context.watch<NotificationProvider>();
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final isAr = Localizations.localeOf(context).languageCode == 'ar';
     final user = auth.user;
 
     return Scaffold(
       drawer: const MainDrawer(currentRoute: 'home'),
-      appBar: appBar(
-        title: 'usitask',
+      appBar: AppBar(
+        title: const Text('usitask', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
           Stack(
             children: [
@@ -138,11 +139,17 @@ class _HomeScreenState extends State<HomeScreen> {
         child: _isLoading
             ? const Center(child: CircularProgressIndicator())
             : _errorMessage != null && _stats == null
-                ? EmptyStateWidget.errorState(
-                    title: isAr ? 'تعذر الاتصال بالخادم' : 'Server Unreachable',
-                    subtitle: _errorMessage!,
-                    onRetry: _loadDashboard,
-                    isArabic: isAr,
+                ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      EmptyStateWidget(
+                        icon: Icons.cloud_off_rounded,
+                        title: isAr ? 'تعذر الاتصال بالخادم' : 'Server Unreachable',
+                        subtitle: _errorMessage,
+                        buttonText: l10n.retry,
+                        onButtonPressed: _loadDashboard,
+                      ),
+                    ],
                   )
                 : SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
@@ -155,17 +162,17 @@ class _HomeScreenState extends State<HomeScreen> {
                           margin: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, 0),
                           padding: const EdgeInsets.all(AppSpacing.lg),
                           decoration: BoxDecoration(
-                            gradient: GradientHelper.academicGradient,
-                            borderRadius: BorderRadiusRadiusRadius(AppBorderRadius.large),
+                            gradient: theme.academicGradient,
+                            borderRadius: BorderRadius.circular(AppBorderRadius.large),
                           ),
                           child: Row(
                             children: [
                               CircleAvatar(
-                                radius: AppBorderRadius.pill,
+                                radius: 24,
                                 backgroundColor: AppColors.neutralWhite.withValues(alpha: 0.2),
                                 child: Text(
                                   user != null && user.fullName.isNotEmpty ? user.fullName[0].toUpperCase() : 'U',
-                                  style: AppTypography.titleSmall.copyWith(
+                                  style: AppTypography.titleLarge.copyWith(
                                     color: Colors.white,
                                     fontSize: 20,
                                     fontWeight: FontWeight.bold,
@@ -181,8 +188,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                       '${l10n.welcome}، ${user?.fullName ?? ''}',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: AppTypography.titleLarge.copyWith(
+                                      style: AppTypography.titleMedium.copyWith(
                                         color: Colors.white,
+                                        fontSize: 17,
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
@@ -193,18 +201,19 @@ class _HomeScreenState extends State<HomeScreen> {
                                       overflow: TextOverflow.ellipsis,
                                       style: AppTypography.labelMedium.copyWith(
                                         color: Colors.white.withValues(alpha: 0.85),
+                                        fontSize: 12,
                                       ),
                                     ),
                                   ],
                                 ),
-                              ],
+                              ),
                             ],
                           ),
                         ),
 
                         const SizedBox(height: AppSpacing.md),
 
-                        // Quick Stats Grid
+                        // Quick Stats Grid (2x2)
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                           child: Row(
@@ -221,7 +230,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ).then((_) => _loadDashboard()),
                                 ),
                               ),
-                              const SizedBox(width: AppSpacing.md),
+                              const SizedBox(width: AppSpacing.sm),
                               Expanded(
                                 child: AppMetricCard(
                                   title: l10n.dueSoon,
@@ -231,13 +240,15 @@ class _HomeScreenState extends State<HomeScreen> {
                                   onTap: () => Navigator.push(
                                     context,
                                     MaterialPageRoute(
-                                      builder: (_) => const AssignmentsScreen(initialFilter: 'in_progress')),
-                                ).then((_) => _loadDashboard()),
+                                      builder: (_) => const AssignmentsScreen(initialFilter: 'in_progress'),
+                                    ),
+                                  ).then((_) => _loadDashboard()),
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                        const SizedBox(height: AppSpacing.md),
+                        const SizedBox(height: AppSpacing.sm),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                           child: Row(
@@ -251,17 +262,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                   onTap: () => Navigator.push(
                                     context,
                                     MaterialPageRoute(
-                                      builder: (_) => const AssignmentsScreen(initialFilter: 'overdue')),
-                                ).then((_) => _loadDashboard()),
+                                      builder: (_) => const AssignmentsScreen(initialFilter: 'overdue'),
+                                    ),
+                                  ).then((_) => _loadDashboard()),
+                                ),
                               ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                          child: Row(
-                            children: [
+                              const SizedBox(width: AppSpacing.sm),
                               Expanded(
                                 child: AppMetricCard(
                                   title: l10n.completed,
@@ -271,21 +277,24 @@ class _HomeScreenState extends State<HomeScreen> {
                                   onTap: () => Navigator.push(
                                     context,
                                     MaterialPageRoute(
-                                      builder: (_) => const AssignmentsScreen(initialFilter: 'completed')),
-                                ).then((_) => _loadDashboard()),
+                                      builder: (_) => const AssignmentsScreen(initialFilter: 'completed'),
+                                    ),
+                                  ).then((_) => _loadDashboard()),
+                                ),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(height: AppSpacing.lg),
+
+                        const SizedBox(height: AppSpacing.md),
 
                         // Quick Navigation Row (overflow-safe)
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
                           child: Row(
                             children: [
                               Expanded(
-                                child: AppElevatedButton(
+                                child: AppQuickActionButton(
                                   icon: Icons.school_outlined,
                                   label: l10n.courses,
                                   onTap: () => Navigator.push(
@@ -294,9 +303,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: AppSpacing.md),
                               Expanded(
-                                child: AppElevatedButton(
+                                child: AppQuickActionButton(
                                   icon: Icons.calendar_month_outlined,
                                   label: l10n.calendar,
                                   onTap: () => Navigator.push(
@@ -305,9 +313,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: AppSpacing.md),
                               Expanded(
-                                child: AppElevatedButton(
+                                child: AppQuickActionButton(
                                   icon: Icons.folder_outlined,
                                   label: l10n.files,
                                   onTap: () => Navigator.push(
@@ -316,9 +323,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: AppSpacing.md),
                               Expanded(
-                                child: AppElevatedButton(
+                                child: AppQuickActionButton(
                                   icon: Icons.assignment_outlined,
                                   label: l10n.assignments,
                                   onTap: () => Navigator.push(
@@ -331,7 +337,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
 
-                        const SizedBox(height: AppSpacing.lg),
+                        const SizedBox(height: AppSpacing.md),
 
                         // Upcoming Deadlines Section
                         Padding(
@@ -359,16 +365,13 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
 
-                        const SizedBox(height: AppSpacing.md),
-
                         if (_stats == null || _stats!.upcomingAssignments.isEmpty)
-                          EmptyStateWidget.errorState(
+                          EmptyStateWidget(
+                            icon: Icons.task_alt,
                             title: isAr ? 'لا توجد تكاليف مستحقة' : 'No Upcoming Assignments',
                             subtitle: isAr
                                 ? 'أحسنت! لا توجد أي تكاليف مستحقة حالياً.'
                                 : 'Great job! No pending assignments due.',
-                            onRetry: _loadDashboard,
-                            isArabic: isAr,
                           )
                         else
                           ListView.builder(
@@ -450,18 +453,19 @@ class _HomeScreenState extends State<HomeScreen> {
                                     style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
                                   ),
                                   trailing: const Icon(Icons.arrow_forward_ios, size: 14),
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(builder: (_) => const AnnouncementsScreen()),
+                                  ),
                                 ),
                               );
                             },
                           ),
-
-                          const SizedBox(height: AppSpacing.lg),
                         ],
+                        const SizedBox(height: AppSpacing.lg),
                       ],
                     ),
                   ),
-          ),
-        ),
       ),
     );
   }

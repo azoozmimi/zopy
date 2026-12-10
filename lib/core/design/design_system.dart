@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/empty_state_widget.dart';
 
 /// Design System for UsiTask Application
 /// Provides consistent theming, typography, spacing, and reusable components
@@ -6,19 +7,19 @@ import 'package:flutter/material.dart';
 /// Color Palette - Primary academic colors
 class AppColors {
   // Primary colors - University theme
-  static const Color primaryDark = Color(0xFF1E3A5F);  // Dark navy
-  static const Color primaryMedium = Color(0xFF1E56A0);  // Primary blue
-  static const Color primaryLight = Color(0xFFD6EAF8);  // Light blue background
-  static const Color primaryAccent = Color(0xFF2A78E5);  // Accent blue
+  static const Color primaryDark = Color(0xFF1E3A5F); // Dark navy
+  static const Color primaryMedium = Color(0xFF1E56A0); // Primary blue
+  static const Color primaryLight = Color(0xFFD6EAF8); // Light blue background
+  static const Color primaryAccent = Color(0xFF2A78E5); // Accent blue
 
   // Secondary colors
-  static const Color secondaryDark = Color(0xFF00A651);  // Green
-  static const Color secondaryLight = Color(0xFFE8F5E9);  // Light green
+  static const Color secondaryDark = Color(0xFF00A651); // Green
+  static const Color secondaryLight = Color(0xFFE8F5E9); // Light green
 
   // Alert/Warning colors
-  static const Color warningDark = Color(0xFFD32F2F);  // Red dark
-  static const Color warningLight = Color(0xFFFDEDEC);  // Light red
-  static const Color warningMedium = Color(0xFFFBCEB1);  // Light orange
+  static const Color warningDark = Color(0xFFD32F2F); // Red dark
+  static const Color warningLight = Color(0xFFFDEDEC); // Light red
+  static const Color warningMedium = Color(0xFFFBCEB1); // Light orange
 
   // Neutral colors
   static const Color neutralDarkest = Color(0xFF212121);
@@ -32,11 +33,16 @@ class AppColors {
   static const Color backgroundScaffold = Color(0xFFF5F7FA);
   static const Color backgroundCard = Color(0xFFFFFFFF);
   static const Color backgroundPage = Color(0xFFF8FAFC);
+
+  static const LinearGradient academicGradient = LinearGradient(
+    colors: [Color(0xFF1E56A0), Color(0xFF122B63)],
+    begin: Alignment.topRight,
+    end: Alignment.bottomLeft,
+  );
 }
 
 /// Typographic Scale - Consistent typography
 class AppTypography {
-  // Display sizes
   static const TextStyle displayLarge = TextStyle(
     fontSize: 57,
     fontWeight: FontWeight.w400,
@@ -145,7 +151,7 @@ class AppTypography {
 class AppSpacing {
   static const double xs = 4.0;
   static const double sm = 8.0;
-  static double md = 16.0;
+  static const double md = 16.0;
   static const double lg = 24.0;
   static const double xl = 32.0;
   static const double xxl = 48.0;
@@ -185,26 +191,41 @@ class AppShadows {
 extension TextStyleExtension on TextStyle {
   TextStyle scaleBy(double factor) {
     return copyWith(
-      fontSize: fontSize! * factor,
-      height: height! * factor,
+      fontSize: (fontSize ?? 14.0) * factor,
+      height: height != null ? height! * factor : null,
     );
   }
 }
 
 /// Reusable Card component with consistent styling
-class AppCard({Key? key, required Widget child}) : StatelessWidget(key: key, child: child) {
+class AppCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry? margin;
+  final EdgeInsetsGeometry? padding;
+
+  const AppCard({
+    super.key,
+    required this.child,
+    this.margin,
+    this.padding,
+  });
+
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Card(
-      color: AppColors.backgroundCard,
+      color: isDark ? theme.cardColor : AppColors.backgroundCard,
       elevation: 0,
-      margin: const EdgeInsets.all(AppSpacing.sm),
+      margin: margin ?? const EdgeInsets.symmetric(vertical: AppSpacing.xs),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadiusRadiusRadius(AppBorderRadius.medium),
+        borderRadius: BorderRadius.circular(AppBorderRadius.medium),
+        side: BorderSide(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+        ),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: padding ?? const EdgeInsets.all(AppSpacing.md),
         child: child,
       ),
     );
@@ -214,26 +235,25 @@ class AppCard({Key? key, required Widget child}) : StatelessWidget(key: key, chi
 /// Reusable Elevated Button with consistent styling
 class AppElevatedButton extends StatelessWidget {
   final String text;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final bool enabled;
   final IconData? icon;
   final double? height;
   final double? minWidth;
 
   const AppElevatedButton({
-    Key? key,
+    super.key,
     required this.text,
     required this.onPressed,
     this.enabled = true,
     this.icon,
     this.height,
     this.minWidth,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final isEnabled = enabled && !(_isSubmitting || context.read<AuthProvider>().status == AuthStatus.loading);
+    final isEnabled = enabled && onPressed != null;
 
     return ElevatedButton(
       onPressed: isEnabled ? onPressed : null,
@@ -242,16 +262,17 @@ class AppElevatedButton extends StatelessWidget {
         foregroundColor: isEnabled ? AppColors.neutralWhite : AppColors.neutralDark,
         minimumSize: Size(minWidth ?? double.infinity, height ?? 52),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadiusRadiusRadius(AppBorderRadius.pill),
+          borderRadius: BorderRadius.circular(AppBorderRadius.pill),
         ),
         elevation: 0,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            const SizedBox(width: AppSpacing.sm),
             Icon(icon, size: 20),
+            const SizedBox(width: AppSpacing.sm),
           ],
           Text(
             text,
@@ -275,30 +296,32 @@ class AppMetricCard extends StatelessWidget {
   final bool showBorder;
 
   const AppMetricCard({
-    Key? key,
+    super.key,
     required this.title,
     required this.count,
     required this.icon,
     required this.color,
     this.onTap,
     this.showBorder = true,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final border = showBorder ? Border.all(color: color.withValues(alpha: 0.1)) : null;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return Card(
-      color: AppColors.backgroundCard,
-      elevation: AppShadows.small.shadow,
-      margin: const EdgeInsets.only(bottom: AppSpacing.md),
+      color: isDark ? theme.cardColor : AppColors.backgroundCard,
+      elevation: 0,
+      margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadiusRadiusRadius(AppBorderRadius.medium),
-        side: border,
+        borderRadius: BorderRadius.circular(AppBorderRadius.medium),
+        side: showBorder
+            ? BorderSide(color: color.withValues(alpha: 0.25))
+            : BorderSide.none,
       ),
       child: InkWell(
-        borderRadius: BorderRadiusRadiusRadius(AppBorderRadius.medium),
+        borderRadius: BorderRadius.circular(AppBorderRadius.medium),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.md),
@@ -308,27 +331,30 @@ class AppMetricCard extends StatelessWidget {
                 padding: const EdgeInsets.all(AppSpacing.sm),
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadiusRadiusRadius(AppBorderRadius.small),
+                  borderRadius: BorderRadius.circular(AppBorderRadius.small),
                 ),
-                child: Icon(icon, color: color, size: 24),
+                child: Icon(icon, color: color, size: 22),
               ),
-              const SizedBox(width: AppSpacing.md),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       '$count',
-                      style: AppTypography.bodyLarge.copyWith(
+                      style: AppTypography.titleLarge.copyWith(
                         color: color,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.xs),
+                    const SizedBox(height: 2),
                     Text(
                       title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: AppTypography.labelMedium.copyWith(
-                        color: AppColors.neutralMedium,
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 12,
                       ),
                     ),
                   ],
@@ -342,13 +368,59 @@ class AppMetricCard extends StatelessWidget {
   }
 }
 
+/// Compact Quick Action button for dashboard quick navigation row
+class AppQuickActionButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const AppQuickActionButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppBorderRadius.medium),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm, horizontal: AppSpacing.xs),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: colorScheme.primary.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(AppBorderRadius.medium),
+              ),
+              child: Icon(icon, color: colorScheme.primary, size: 22),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: AppTypography.labelMedium.copyWith(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Helper to get localized gradient colors based on theme mode
 extension GradientHelper on ThemeData {
-  LinearGradient get academicGradient => const LinearGradient(
-    colors: [Color(0xFF1E56A0), Color(0xFF122B63)],
-    begin: Alignment.topRight,
-    end: Alignment.bottomLeft,
-  );
+  LinearGradient get academicGradient => AppColors.academicGradient;
 }
 
 /// Common app bar style
